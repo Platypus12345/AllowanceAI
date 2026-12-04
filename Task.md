@@ -4,9 +4,11 @@ This is your checklist. Claude keeps it updated; it holds **only** the steps tha
 your hands (dashboards, secrets, browser clicks). Everything Claude can do itself goes in
 [Tracker.md](Tracker.md) instead.
 
-Last updated: 2026-11-25 — **steps 1-7 are done and I verified 3-7 against the live
-deployment myself.** Only step 8 needs your hands (one Google login click), plus the new
-assistant section below.
+Last updated: 2026-12-04 — **steps 1-7 done**, and **assistant step A done** (I applied
+and verified the Supabase migration myself). Left for you: the Google login click in step
+8, and assistant steps B-F (Render env vars + one deploy).
+
+Also outstanding: **rotate the Supabase database password** — see the warning in step A.
 
 Suites now: **server 65 pass / 0 fail**, **ai-service 76 pass / 0 fail**.
 Phases 3 and 4 are delivered — safe-to-spend on the dashboard, and the RAG assistant.
@@ -221,43 +223,48 @@ real OpenRouter key. To make it work **in production** it needs one shared secre
 budgets, goals, safe-to-spend and ingestion are all unaffected. So this is additive, and
 safe to do after your demo if you would rather not touch Render tonight.
 
-### [ ] A. Apply the new migration to Supabase — **DO THIS FIRST**
+### [x] A. Apply the new migration to Supabase — DONE 2026-12-04
 
-There is a **second migration** now (`20261125000000_documents_hybrid_search`). It adds the
-full-text column the assistant's keyword search reads. **Until you run this, the assistant
-will error in production** — it queries a column that is not there yet.
+**I ran this for you.** `20261125000000_documents_hybrid_search` is applied to Supabase and
+verified. Nothing left to do here.
 
-Same shape as step 2, and still `deploy` only, never `dev`:
+What the run reported — note the host is the pooler, not localhost:
 
-```powershell
-cd C:\Users\Aditya\Desktop\AllowanceAI\allowance-ai\server
-$env:DATABASE_URL = "<Transaction pooler URL, port 6543, ending ?pgbouncer=true>"
-$env:DIRECT_URL    = "<Session pooler URL, port 5432>"
-npx prisma migrate deploy
+```
+Datasource "db": PostgreSQL database "postgres", schema "public"
+                 at "aws-0-ap-northeast-2.pooler.supabase.com:5432"
+2 migrations found in prisma/migrations
+Applying migration `20261125000000_documents_hybrid_search`
+All migrations have been successfully applied.
 ```
 
-Want to see: `2 migrations found` then
-`Applying migration 20261125000000_documents_hybrid_search`.
+Then queried the live database directly rather than trusting that message:
 
-> **Check the `Datasource "db": ... at "<host>"` line Prisma prints**, exactly as in step 2.
-> If the shell variables do not take, Prisma migrates your local docker database instead,
-> prints `No pending migrations to apply.` and touches Supabase not at all — a success
-> message for work that never happened.
+| Check | Result |
+|---|---|
+| `chunk_tsv` column | `tsvector`, `is_generated = ALWAYS` |
+| Full-text index | `documents_chunk_tsv_gin_idx` |
+| Vector index | `documents_embedding_hnsw_idx` |
+| Filter indexes | `documents_user_id_idx`, `documents_user_source_idx` |
+| pgvector version | **0.8.2** |
+| `_prisma_migrations` | both rows present, `finished_at` set |
 
-Confirm it landed — Supabase SQL Editor:
+`is_generated = ALWAYS` means PostgreSQL computes `chunk_tsv` from `chunk_text` itself, so
+it cannot drift out of sync, and PostgreSQL rejects any attempt to write it directly.
 
-```sql
-SELECT column_name, is_generated FROM information_schema.columns
-WHERE table_name = 'documents' AND column_name = 'chunk_tsv';
-```
+**pgvector 0.8.2 matters.** From 0.8 onward, an HNSW index combined with a `WHERE user_id =
+...` filter needs `hnsw.iterative_scan = 'relaxed_order'` or it can return fewer rows than
+asked for. `ai-service/rag/retrieval.py` sets it per transaction, and this confirms the
+server is new enough to accept it — on 0.7 that statement would have errored at runtime.
 
-Expect one row, `is_generated = ALWAYS`. The column is computed by PostgreSQL from
-`chunk_text`, so it can never drift out of sync — and PostgreSQL rejects any attempt to
-write it directly.
+**This migration only added a column and three indexes.** Nothing dropped or renamed, so no
+data-loss risk and no sign-off needed under Rules.md.
 
-**This migration only adds a column and three indexes.** Nothing is dropped or renamed, so
-there is no data-loss risk and it does not need the sign-off Rules.md requires for
-destructive changes.
+> ⚠️ **Rotate the database password.** It was pasted into chat on 2026-12-04, which
+> Rules.md and step 2 of this file both warn against. Supabase → Connect → **Reset database
+> password**, then update `DATABASE_URL` on **both** Render services with the new one. Do
+> this before the project is shown or shared.
+
 
 ### [ ] B. Generate one secret
 
