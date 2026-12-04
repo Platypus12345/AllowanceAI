@@ -11,9 +11,12 @@
 // question people open this app to answer.
 
 import { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
 import AddTransactionForm from '../components/AddTransactionForm';
+import BudgetForm from '../components/BudgetForm';
+import GoalForm from '../components/GoalForm';
 import SpendingHealthCard from '../components/SpendingHealthCard';
 import AssistantPanel from '../components/AssistantPanel';
 import useLiveUpdates from '../hooks/useLiveUpdates';
@@ -124,6 +127,25 @@ export default function DashboardV2Page() {
     load();
   }, [load]);
 
+  // Deleting a budget or goal is destructive and not undoable, so it confirms first.
+  // Spending history is never touched — only the target it was measured against.
+  const remove = useCallback(
+    async (resource, id, label) => {
+      const noun = resource === 'budgets' ? 'budget' : 'goal';
+      const ok = window.confirm(
+        `Delete the ${noun} "${label}"?\n\nYour transactions are not affected — only this ${noun} is removed.`
+      );
+      if (!ok) return;
+      try {
+        await api.delete(`/${resource}/${id}`);
+        load({ fresh: true });
+      } catch (err) {
+        setError(err.response?.data?.error || `Could not delete that ${noun}.`);
+      }
+    },
+    [load]
+  );
+
   // A transaction can arrive without this tab doing anything — the mobile SMS parser,
   // a Setu AA pull, another browser. Refetch when the server says so. `fresh` bypasses
   // the 60s cache, which the write already invalidated, but a cache the server could
@@ -210,12 +232,20 @@ export default function DashboardV2Page() {
             hint={`${spend.transactionCount} transactions`}
           />
           <Stat label="Spent today" value={money(spend.today)} />
-          <Stat
-            label="Left of budget"
-            value={money(totals.remaining)}
-            hint={totals.budgeted > 0 ? `of ${money(totals.budgeted)} budgeted` : 'No budget set yet'}
-            tone={totals.budgeted > 0 && totals.remaining < 0 ? 'warn' : 'good'}
-          />
+          {/* With no budget set, `remaining` is 0 - spend, i.e. a negative number. The
+              first cut printed that as "-₹100.00 left of budget" in positive teal —
+              a figure derived from a budget nobody has set, coloured as good news.
+              There is no number to show here until there is a budget. */}
+          {totals.budgeted > 0 ? (
+            <Stat
+              label="Left of budget"
+              value={money(totals.remaining)}
+              hint={`of ${money(totals.budgeted)} budgeted`}
+              tone={totals.remaining < 0 ? 'warn' : 'good'}
+            />
+          ) : (
+            <Stat label="Left of budget" value="—" hint="No budget set yet" />
+          )}
         </section>
 
         {/* Renders nothing when the server reports no INTERNAL_API_TOKEN — a question box
@@ -232,17 +262,27 @@ export default function DashboardV2Page() {
         <section>
           <BlockHeading>Budgets</BlockHeading>
           {budgets.length === 0 ? (
-            <p className="text-sm text-ink-soft">
+            <p className="mb-3 text-sm text-ink-soft">
               No budgets yet. Create one and it will track itself from your transactions.
             </p>
           ) : (
-            <ul className="space-y-3">
+            <ul className="mb-3 space-y-3">
               {budgets.map((b) => (
                 <li key={b.id} className="nb-block p-4">
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="font-display uppercase">{b.categoryName}</span>
-                    <span className="font-mono text-sm">
-                      {money(b.spent)} / {money(b.amount)}
+                    <span className="flex items-center gap-3">
+                      <span className="font-mono text-sm">
+                        {money(b.spent)} / {money(b.amount)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => remove('budgets', b.id, b.categoryName)}
+                        aria-label={`Delete the ${b.categoryName} budget`}
+                        className="text-xs font-bold uppercase tracking-widest underline underline-offset-4"
+                      >
+                        Del
+                      </button>
                     </span>
                   </div>
                   <div className="mt-3">
@@ -263,20 +303,35 @@ export default function DashboardV2Page() {
               ))}
             </ul>
           )}
+          <BudgetForm
+            categories={categories}
+            existing={budgets}
+            onSaved={() => load({ fresh: true })}
+          />
         </section>
 
         <section>
           <BlockHeading>Goals</BlockHeading>
           {goals.length === 0 ? (
-            <p className="text-sm text-ink-soft">No goals yet.</p>
+            <p className="mb-3 text-sm text-ink-soft">No goals yet.</p>
           ) : (
-            <ul className="space-y-3">
+            <ul className="mb-3 space-y-3">
               {goals.map((g) => (
                 <li key={g.id} className="nb-block p-4">
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="font-display uppercase">{g.title}</span>
-                    <span className="font-mono text-sm">
-                      {money(g.currentAmount)} / {money(g.targetAmount)}
+                    <span className="flex items-center gap-3">
+                      <span className="font-mono text-sm">
+                        {money(g.currentAmount)} / {money(g.targetAmount)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => remove('goals', g.id, g.title)}
+                        aria-label={`Delete the goal ${g.title}`}
+                        className="text-xs font-bold uppercase tracking-widest underline underline-offset-4"
+                      >
+                        Del
+                      </button>
                     </span>
                   </div>
                   <div className="mt-3">
@@ -287,6 +342,7 @@ export default function DashboardV2Page() {
               ))}
             </ul>
           )}
+          <GoalForm onSaved={() => load({ fresh: true })} />
         </section>
 
         {/* An inline table, not a list of cards. Design.md §4: a set of numbers is a
@@ -353,6 +409,19 @@ export default function DashboardV2Page() {
             </div>
           )}
         </section>
+
+        {/* The v1 sidebar is gone with the v1 screens, which left /help and
+            /profile/sms-sync routed but unreachable by anything except a typed URL. */}
+        <footer className="border-t-[length:var(--border-width)] border-ink pt-4">
+          <nav className="flex flex-wrap gap-2">
+            <Link to="/profile/sms-sync" className="nb-btn nb-block-flat px-3 py-1 text-xs">
+              SMS sync
+            </Link>
+            <Link to="/help" className="nb-btn nb-block-flat px-3 py-1 text-xs">
+              Help
+            </Link>
+          </nav>
+        </footer>
       </main>
     </div>
   );
