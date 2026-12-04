@@ -2,60 +2,84 @@
 @source "../index.html";
 @source "./**/*.{js,ts,jsx,tsx}";
 
+/* ─────────────────────────────────────────────────────────────────────────────
+   AllowanceAI — neo-brutalism, Notion-structured.  See docs/Design.md.
+
+   Thick black borders, hard offset shadows (no blur), flat saturated fills,
+   oversized display type. Nothing floats, nothing glows, nothing is borderless.
+
+   Border widths and shadow offsets are TOKENS, not per-component decisions. A
+   style built on repeated hard edges falls apart the moment two components
+   disagree about what "thick" means.
+   ───────────────────────────────────────────────────────────────────────────── */
+
 @theme {
-  --font-plus: "Plus Jakarta Sans", sans-serif;
-  --font-space: "Space Grotesk", sans-serif;
+  --font-display: "Archivo Black", "Space Grotesk", sans-serif;
+  --font-body: "DM Sans", "Inter", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
-  /* Colors */
-  --color-background: #0b1326;
-  --color-surface: #0b1326;
-  --color-surface-container: #171f33;
-  --color-surface-container-low: #131b2e;
-  --color-surface-container-high: #222a3d;
-  --color-surface-container-highest: #2d3449;
-  --color-surface-variant: #2d3449;
-  --color-surface-bright: #31394d;
+  /* ── Base ──────────────────────────────────────────────────────────────── */
+  --color-ink: #0d0d0d;
+  --color-ink-soft: #3d3d3d;
+  --color-paper: #f4f1e8;
+  --color-paper-raised: #fffdf7;
 
-  --color-primary: #c0c1ff;
-  --color-primary-container: #8083ff;
-  --color-on-primary: #1000a9;
-  --color-on-primary-container: #0d0096;
+  /* ── Accents. Semantic, not decorative. ────────────────────────────────── */
+  --color-acc-yellow: #ffd23f; /* focal block, primary CTA, heatmap intensity */
+  --color-acc-teal: #2ec4b6; /* positive / safe / on-track / confirmed       */
+  --color-acc-coral: #ff5c5c; /* over budget / danger / duplicate / destroy   */
 
-  --color-secondary: #44e2cd;
-  --color-secondary-container: #03c6b2;
-  --color-on-secondary: #003731;
-  --color-on-secondary-container: #004d44;
+  /* Legacy aliases. The unported v1 screens (JarsPage, WishlistPage, …) are
+     unrouted but still compiled, and HelpPage/SMSSyncPage are live and still
+     use these names. Remapping them here restyles those screens for free and,
+     more importantly, stops a stale `bg-surface` rendering near-black text on
+     a near-black panel now that the app is light. */
+  --color-background: #f4f1e8;
+  --color-surface: #f4f1e8;
+  --color-surface-container: #fffdf7;
+  --color-surface-container-low: #fffdf7;
+  --color-surface-container-high: #f4f1e8;
+  --color-surface-container-highest: #e8e4d8;
+  --color-surface-variant: #e8e4d8;
+  --color-surface-bright: #fffdf7;
 
-  --color-tertiary: #ffb690;
-  --color-tertiary-container: #ec6a06;
-  --color-on-tertiary: #552100;
+  --color-primary: #0d0d0d;
+  --color-primary-container: #ffd23f;
+  --color-on-primary: #0d0d0d;
+  --color-on-primary-container: #0d0d0d;
 
-  --color-error: #ffb4ab;
-  --color-error-container: #93000a;
-  --color-on-error: #690005;
+  --color-secondary: #1a8f85; /* darkened teal — passes 4.5:1 AS TEXT on paper */
+  --color-secondary-container: #2ec4b6;
+  --color-on-secondary: #0d0d0d;
+  --color-on-secondary-container: #0d0d0d;
 
-  --color-on-surface: #dae2fd;
-  --color-on-surface-variant: #c7c4d7;
-  --color-outline: #908fa0;
-  --color-outline-variant: #464554;
-  --color-inverse-primary: #494bd6;
+  --color-tertiary: #b45309;
+  --color-tertiary-container: #ffd23f;
+  --color-on-tertiary: #0d0d0d;
 
-  /* Spacing */
-  --spacing-container-padding: 20px;
-  --spacing-stack-loose: 24px;
-  --spacing-card-gap: 16px;
-  --spacing-gutter: 12px;
-  --spacing-stack-tight: 4px;
+  --color-error: #c62828; /* darkened coral — passes 4.5:1 AS TEXT on paper   */
+  --color-error-container: #ff5c5c;
+  --color-on-error: #0d0d0d;
 
-  /* Font Scale */
+  --color-on-surface: #0d0d0d;
+  --color-on-surface-variant: #3d3d3d;
+  --color-outline: #0d0d0d;
+  --color-outline-variant: #0d0d0d;
+  --color-inverse-primary: #ffd23f;
+
+  /* ── Type scale ────────────────────────────────────────────────────────── */
+  --text-hero: 4.5rem;
+  --text-hero--line-height: 1;
+  --text-stat: 2.5rem;
+  --text-stat--line-height: 1.05;
+
   --text-display-lg: 40px;
-  --text-display-lg--line-height: 48px;
-  --text-display-lg--font-weight: 800;
-  --text-display-lg--letter-spacing: -0.02em;
+  --text-display-lg--line-height: 44px;
+  --text-display-lg--font-weight: 400;
 
   --text-headline-md: 24px;
-  --text-headline-md--line-height: 32px;
-  --text-headline-md--font-weight: 700;
+  --text-headline-md--line-height: 30px;
+  --text-headline-md--font-weight: 400;
 
   --text-data-lg: 28px;
   --text-data-lg--line-height: 32px;
@@ -63,254 +87,427 @@
 
   --text-data-md: 18px;
   --text-data-md--line-height: 22px;
-  --text-data-md--font-weight: 600;
+  --text-data-md--font-weight: 700;
 
   --text-body-base: 16px;
   --text-body-base--line-height: 24px;
-  --text-body-base--font-weight: 400;
 
   --text-label-caps: 12px;
   --text-label-caps--line-height: 16px;
-  --text-label-caps--font-weight: 600;
-  --text-label-caps--letter-spacing: 0.05em;
+  --text-label-caps--font-weight: 700;
+  --text-label-caps--letter-spacing: 0.08em;
+
+  /* ── Spacing ───────────────────────────────────────────────────────────── */
+  --spacing-container-padding: 20px;
+  --spacing-stack-loose: 32px;
+  --spacing-card-gap: 16px;
+  --spacing-gutter: 12px;
+  --spacing-stack-tight: 4px;
+}
+
+:root {
+  /* Borders — never any colour but ink. */
+  --border-width-thin: 2px;
+  --border-width: 3px;
+  --border-width-thick: 4px;
+
+  /* Hard shadows. The 4th value stays 0: blur is what this style refuses. */
+  --shadow-offset-sm: 3px;
+  --shadow-offset: 5px;
+  --shadow-offset-lg: 8px;
+
+  --shadow-hard: var(--shadow-offset) var(--shadow-offset) 0 0 #0d0d0d;
+  --shadow-hard-sm: var(--shadow-offset-sm) var(--shadow-offset-sm) 0 0 #0d0d0d;
+  --shadow-hard-lg: var(--shadow-offset-lg) var(--shadow-offset-lg) 0 0 #0d0d0d;
+  --shadow-hard-left: calc(-1 * var(--shadow-offset)) var(--shadow-offset) 0 0 #0d0d0d;
+
+  --radius-block: 6px; /* 0 reads as unfinished; 6px reads as decided */
+}
+
+/* A 5–8px shadow on a 360px screen eats real layout room. */
+@media (max-width: 640px) {
+  :root {
+    --shadow-offset: 3px;
+    --shadow-offset-lg: 5px;
+  }
 }
 
 @layer base {
   body {
-    background-color: var(--color-background);
-    color: var(--color-on-surface);
-    font-family: var(--font-plus);
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-body);
     min-height: 100vh;
     margin: 0;
     overflow-x: hidden;
   }
 
-  h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-plus);
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-display);
+    font-weight: 400; /* Archivo Black is single-weight; 700 triggers faux-bold */
     margin: 0;
   }
 
   .font-space {
-    font-family: var(--font-space);
+    font-family: var(--font-display);
+  }
+
+  /* Focus is a visible offset ring, never removed. Teal rather than ink so it
+     stays visible on top of an ink border. */
+  :focus-visible {
+    outline: var(--border-width) solid var(--color-acc-teal);
+    outline-offset: 3px;
   }
 
   .material-symbols-outlined {
-    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    font-variation-settings: "FILL" 0, "wght" 500, "GRAD" 0, "opsz" 24;
     display: inline-block;
     vertical-align: middle;
   }
-  
+
   .material-symbols-outlined.filled {
-    font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 24;
   }
 }
 
 @layer components {
-  .glass-card {
-    background: rgba(45, 52, 73, 0.2);
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    box-shadow: 0 4px 24px -1px rgba(0, 0, 0, 0.2);
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  /* ── The block: card, panel, table, message, tooltip, menu ─────────────── */
+  .nb-block {
+    background: var(--color-paper-raised);
+    border: var(--border-width) solid var(--color-ink);
+    border-radius: var(--radius-block);
+    box-shadow: var(--shadow-hard);
   }
 
-  .glass-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 32px rgba(128, 131, 255, 0.15);
+  /* One accent-filled focal block per screen — the screen's answer to
+     "what am I here to find out?" */
+  .nb-block-focal {
+    background: var(--color-acc-yellow);
+    border-width: var(--border-width-thick);
+    box-shadow: var(--shadow-hard-lg);
   }
 
-  .card-tilt {
-    transition: transform 0.3s ease;
+  .nb-block-flat {
+    box-shadow: var(--shadow-hard-sm);
+    border-width: var(--border-width-thin);
   }
 
-  .card-tilt:hover {
-    transform: perspective(1000px) rotateX(1deg) rotateY(-1deg) translateY(-2px);
+  /* Direction is global (down-right) so the page reads as one physical stack.
+     The single exception is the chat screen's own messages, where the flip
+     carries information rather than decorating. */
+  .nb-block-mine {
+    box-shadow: var(--shadow-hard-left);
   }
 
-  button:active {
-    transform: scale(0.97);
+  /* ── Tactile controls ──────────────────────────────────────────────────── */
+  .nb-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    background: var(--color-paper-raised);
+    color: var(--color-ink);
+    border: var(--border-width) solid var(--color-ink);
+    border-radius: var(--radius-block);
+    box-shadow: var(--shadow-hard-sm);
+    padding: 0.625rem 1.125rem;
+    font-family: var(--font-body);
+    font-weight: 700;
+    line-height: 1.2;
+    cursor: pointer;
+    transition:
+      transform 0.08s ease,
+      box-shadow 0.08s ease;
   }
 
-  input:focus,
-  textarea:focus,
-  select:focus {
-    box-shadow: 0 0 0 2px rgba(68, 226, 205, 0.3);
+  .nb-btn:hover:not(:disabled) {
+    box-shadow: var(--shadow-hard);
+    transform: translate(
+      calc(-1 * (var(--shadow-offset) - var(--shadow-offset-sm))),
+      calc(-1 * (var(--shadow-offset) - var(--shadow-offset-sm)))
+    );
   }
 
+  /* The element travels to exactly where its own shadow was. Any other pairing
+     of these two numbers breaks the physical illusion. */
+  .nb-btn:active:not(:disabled) {
+    transform: translate(var(--shadow-offset-sm), var(--shadow-offset-sm));
+    box-shadow: 0 0 0 0 var(--color-ink);
+  }
+
+  .nb-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    box-shadow: none;
+    transform: none;
+  }
+
+  .nb-btn-primary {
+    background: var(--color-acc-yellow);
+    border-width: var(--border-width-thick);
+  }
+
+  .nb-btn-danger {
+    background: var(--color-acc-coral);
+  }
+
+  /* Active nav/filter: looks pressed IN and stays there. */
+  .nb-btn-pressed {
+    background: var(--color-acc-yellow);
+    transform: translate(var(--shadow-offset-sm), var(--shadow-offset-sm));
+    box-shadow: 0 0 0 0 var(--color-ink);
+  }
+
+  .nb-btn-pressed:hover:not(:disabled) {
+    transform: translate(var(--shadow-offset-sm), var(--shadow-offset-sm));
+    box-shadow: 0 0 0 0 var(--color-ink);
+  }
+
+  /* ── Inputs ────────────────────────────────────────────────────────────── */
+  .nb-input {
+    width: 100%;
+    background: var(--color-paper-raised);
+    color: var(--color-ink);
+    border: var(--border-width) solid var(--color-ink);
+    border-radius: var(--radius-block);
+    box-shadow: var(--shadow-hard-sm);
+    padding: 0.625rem 0.875rem;
+    font-family: var(--font-body);
+    font-size: 1rem;
+  }
+
+  .nb-input::placeholder {
+    color: var(--color-ink-soft);
+    opacity: 0.7;
+  }
+
+  .nb-input:focus {
+    outline: var(--border-width) solid var(--color-acc-teal);
+    outline-offset: 2px;
+  }
+
+  .nb-label {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 0.375rem;
+  }
+
+  /* ── Sticker-pills: a bordered sticker, not a tinted chip ──────────────── */
+  .nb-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    background: var(--color-paper-raised);
+    color: var(--color-ink);
+    border: var(--border-width-thin) solid var(--color-ink);
+    border-radius: 999px;
+    padding: 0.0625rem 0.5rem;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  .nb-tag-yellow {
+    background: var(--color-acc-yellow);
+  }
+  .nb-tag-teal {
+    background: var(--color-acc-teal);
+  }
+  .nb-tag-coral {
+    background: var(--color-acc-coral);
+  }
+
+  /* Exact-match strings (UPI handles, reference numbers) get mono — they are
+     verified against a bank statement by eye, and a proportional font makes
+     that harder. */
+  .nb-tag-mono {
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-size: 0.625rem;
+  }
+
+  /* ── Tables are first-class; charts must earn their place ──────────────── */
+  .nb-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    background: var(--color-paper-raised);
+    border: var(--border-width) solid var(--color-ink);
+    border-radius: var(--radius-block);
+    box-shadow: var(--shadow-hard);
+    overflow: hidden;
+  }
+
+  .nb-table thead th {
+    background: var(--color-ink);
+    color: var(--color-paper);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-align: left;
+    padding: 0.5rem 0.875rem;
+  }
+
+  .nb-table tbody td {
+    padding: 0.75rem 0.875rem;
+    border-top: var(--border-width-thin) solid var(--color-ink);
+    vertical-align: middle;
+  }
+
+  .nb-table tbody tr.nb-row-over td {
+    background: var(--color-acc-coral);
+  }
+
+  /* ── Segmented progress: discrete cells in a hard container, never a ring,
+        never a gradient. Overflow past 100% switches colour, so going over
+        budget is visibly a different substance. ──────────────────────────── */
+  .nb-meter {
+    display: flex;
+    height: 1.25rem;
+    border: var(--border-width-thin) solid var(--color-ink);
+    border-radius: 3px;
+    overflow: hidden;
+    background: var(--color-paper);
+  }
+
+  .nb-meter-fill {
+    background: var(--color-acc-teal);
+    transition: width 0.4s ease;
+  }
+
+  .nb-meter-over {
+    background: var(--color-acc-coral);
+    transition: width 0.4s ease;
+  }
+
+  /* Ten discrete cells — a score built from thresholds, so a smooth arc would
+     overstate its precision. */
+  .nb-score {
+    display: flex;
+    gap: 3px;
+  }
+
+  .nb-score-cell {
+    flex: 1;
+    height: 1.75rem;
+    border: var(--border-width-thin) solid var(--color-ink);
+    border-radius: 2px;
+    background: var(--color-paper);
+  }
+
+  /* Grid-breaking, used in exactly one place: the auth block, where there is no
+     data to misalign. Dropped on phones and under reduced-motion. */
+  .nb-rotate {
+    transform: rotate(-1.5deg);
+  }
+
+  @media (max-width: 480px) {
+    .nb-rotate {
+      transform: none;
+    }
+  }
+
+  /* ── Divider ───────────────────────────────────────────────────────────── */
+  .nb-rule {
+    height: var(--border-width);
+    background: var(--color-ink);
+    border: 0;
+  }
+
+  /* ── Motion ────────────────────────────────────────────────────────────── */
   .page-enter {
     animation: fadeSlideIn 0.3s ease forwards;
   }
 
-  .glow-primary {
-    box-shadow: 0 0 20px rgba(128, 131, 255, 0.15);
+  @keyframes fadeSlideIn {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 
-  .glow-ai {
-    box-shadow: 0 0 20px rgba(99, 102, 241, 0.15);
+  @keyframes slideIn {
+    0% {
+      transform: translateX(100%);
+      opacity: 0;
+    }
+    100% {
+      transform: translateX(0);
+      opacity: 1;
+    }
   }
 
-  .glow-fab {
-    box-shadow: 0 8px 32px rgba(128, 131, 255, 0.4);
+  @keyframes shimmer {
+    100% {
+      transform: translateX(100%);
+    }
+  }
+
+  /* ── Legacy class names still referenced by unported v1 screens ────────── */
+  .glass-card {
+    background: var(--color-paper-raised);
+    border: var(--border-width) solid var(--color-ink);
+    border-radius: var(--radius-block);
+    box-shadow: var(--shadow-hard);
   }
 
   .btn-primary {
-    background-color: var(--color-primary-container);
-    color: var(--color-on-primary-container);
-    border-radius: 1rem;
-    padding: 0.75rem 1.5rem;
-    font-weight: 700;
-    transition: all 0.2s ease-in-out;
-    box-shadow: 0 4px 12px rgba(128, 131, 255, 0.3);
-  }
-
-  .btn-primary:hover {
-    transform: translateY(-2px);
-    filter: brightness(1.1);
-    box-shadow: 0 6px 16px rgba(128, 131, 255, 0.4);
-  }
-
-  .ambient-bg {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
-    pointer-events: none;
-    z-index: -1;
-    overflow: hidden;
-  }
-
-  .ambient-blob-1 {
-    position: absolute;
-    top: -10%;
-    left: -10%;
-    width: 60%;
-    height: 60%;
-    background: radial-gradient(circle, rgba(192, 193, 255, 0.1) 0%, transparent 70%);
-    filter: blur(120px);
-    border-radius: 50%;
-  }
-
-  .ambient-blob-2 {
-    position: absolute;
-    top: 25%;
-    right: -10%;
-    width: 50%;
-    height: 50%;
-    background: radial-gradient(circle, rgba(68, 226, 205, 0.1) 0%, transparent 70%);
-    filter: blur(100px);
-    border-radius: 50%;
-  }
-
-  .ambient-blob-3 {
-    position: absolute;
-    bottom: -10%;
-    left: 30%;
-    width: 40%;
-    height: 40%;
-    background: radial-gradient(circle, rgba(255, 182, 144, 0.1) 0%, transparent 70%);
-    filter: blur(120px);
-    border-radius: 50%;
-  }
-
-  /* Financial calendar heatmap */
-  .finance-calendar-wrapper .rdp-root {
-    --rdp-accent-color: #8083ff;
-    --rdp-accent-background-color: rgba(128, 131, 255, 0.15);
-    --rdp-day-height: 36px;
-    --rdp-day-width: 36px;
-    --rdp-day_button-height: 34px;
-    --rdp-day_button-width: 34px;
-    --rdp-today-color: #44e2cd;
-    width: 100%;
-    margin: 0 auto;
-  }
-
-  .finance-calendar-wrapper .rdp-month_caption {
-    color: var(--color-on-surface);
-    font-family: var(--font-plus);
+    background: var(--color-acc-yellow);
+    color: var(--color-ink);
+    border: var(--border-width-thick) solid var(--color-ink);
+    border-radius: var(--radius-block);
+    box-shadow: var(--shadow-hard-sm);
+    padding: 0.625rem 1.125rem;
     font-weight: 700;
   }
 
-  .finance-calendar-wrapper .rdp-weekday {
-    color: var(--color-on-surface-variant);
-    font-size: 10px;
-    font-weight: 600;
+  .btn-primary:active {
+    transform: translate(var(--shadow-offset-sm), var(--shadow-offset-sm));
+    box-shadow: 0 0 0 0 var(--color-ink);
   }
 
-  .finance-calendar-wrapper .rdp-day_button {
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
-  }
-
-  .finance-calendar-wrapper .rdp-day_button:hover {
-    transform: scale(1.08);
-    box-shadow: 0 0 12px rgba(128, 131, 255, 0.35);
-  }
-
-  .heatmap-none .rdp-day_button {
-    background: rgba(255, 255, 255, 0.04);
-  }
-
-  .heatmap-low .rdp-day_button {
-    background: rgba(68, 226, 205, 0.35);
-    box-shadow: 0 0 8px rgba(68, 226, 205, 0.25);
-  }
-
-  .heatmap-moderate .rdp-day_button {
-    background: rgba(255, 214, 102, 0.45);
-    box-shadow: 0 0 8px rgba(255, 214, 102, 0.2);
-  }
-
-  .heatmap-high .rdp-day_button {
-    background: rgba(255, 150, 80, 0.55);
-    box-shadow: 0 0 10px rgba(255, 150, 80, 0.3);
-  }
-
-  .heatmap-danger .rdp-day_button {
-    background: rgba(255, 100, 90, 0.65);
-    box-shadow: 0 0 12px rgba(255, 80, 70, 0.4);
-  }
-
-  .heatmap-legend-dot {
-    display: inline-block;
-    width: 12px;
-    height: 12px;
-    border-radius: 4px;
-  }
-
-  .heatmap-legend-dot.heatmap-none {
-    background: rgba(255, 255, 255, 0.08);
-  }
-
-  .heatmap-legend-dot.heatmap-low {
-    background: rgba(68, 226, 205, 0.7);
-  }
-
-  .heatmap-legend-dot.heatmap-moderate {
-    background: rgba(255, 214, 102, 0.8);
-  }
-
-  .heatmap-legend-dot.heatmap-high {
-    background: rgba(255, 150, 80, 0.85);
-  }
-
-  .heatmap-legend-dot.heatmap-danger {
-    background: rgba(255, 90, 80, 0.9);
-  }
-
+  /* The ambient blur-blobs and every glow are gone: this style has no soft
+     light. Kept as no-ops so the old markup renders nothing rather than
+     crashing on a missing class. */
+  .ambient-bg,
+  .ambient-blob-1,
+  .ambient-blob-2,
+  .ambient-blob-3,
+  .glow-primary,
+  .glow-ai,
+  .glow-fab,
+  .card-tilt,
   .tooltip-card {
-    box-shadow: 0 0 24px rgba(128, 131, 255, 0.12);
+    display: revert;
+    background: none;
+    filter: none;
+    box-shadow: none;
+    transform: none;
+    backdrop-filter: none;
   }
 
+  /* ── Overlays / drawers ────────────────────────────────────────────────── */
   .overlay-backdrop,
   .heatmap-backdrop {
     position: fixed;
     inset: 0;
     z-index: 9998;
-    background: rgba(0, 0, 0, 0.45);
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
+    background: rgba(13, 13, 13, 0.45);
     border: none;
     cursor: pointer;
     padding: 0;
@@ -330,15 +527,8 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    background: linear-gradient(
-      165deg,
-      rgba(23, 31, 51, 0.98) 0%,
-      rgba(11, 19, 38, 0.99) 100%
-    );
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
-    border-left: 1px solid rgba(128, 131, 255, 0.2);
-    box-shadow: -12px 0 48px rgba(0, 0, 0, 0.5), 0 0 40px rgba(128, 131, 255, 0.08);
+    background: var(--color-paper-raised);
+    border-left: var(--border-width-thick) solid var(--color-ink);
   }
 
   @media (min-width: 640px) {
@@ -356,7 +546,7 @@
     align-items: center;
     justify-content: space-between;
     padding: 1.25rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    border-bottom: var(--border-width) solid var(--color-ink);
   }
 
   .overlay-drawer-body,
@@ -371,46 +561,76 @@
     gap: 1.25rem;
   }
 
-  .notification-card-unread {
-    animation: notif-glow-pulse 2.5s ease-in-out infinite;
+  /* ── Calendar heatmap: four discrete steps of yellow, never a continuous
+        ramp. Discrete steps are readable without a gradient legend and
+        survive a colourblind viewer. ─────────────────────────────────────── */
+  .finance-calendar-wrapper .rdp-root {
+    --rdp-accent-color: #0d0d0d;
+    --rdp-accent-background-color: #ffd23f;
+    --rdp-day-height: 36px;
+    --rdp-day-width: 36px;
+    --rdp-day_button-height: 34px;
+    --rdp-day_button-width: 34px;
+    --rdp-today-color: #0d0d0d;
+    width: 100%;
+    margin: 0 auto;
   }
 
-  @keyframes shimmer {
-    100% {
-      transform: translateX(100%);
-    }
+  .finance-calendar-wrapper .rdp-month_caption {
+    color: var(--color-ink);
+    font-family: var(--font-display);
   }
 
-  @keyframes slideIn {
-    0% {
-      transform: translateX(100%);
-      opacity: 0;
-    }
-    100% {
-      transform: translateX(0);
-      opacity: 1;
-    }
+  .finance-calendar-wrapper .rdp-weekday {
+    color: var(--color-ink-soft);
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
   }
 
-  @keyframes fadeSlideIn {
-    from {
-      opacity: 0;
-      transform: translateY(8px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
+  .finance-calendar-wrapper .rdp-day_button {
+    border: var(--border-width-thin) solid var(--color-ink);
+    border-radius: 2px;
   }
 
-  @keyframes notif-glow-pulse {
-    0%,
-    100% {
-      box-shadow: 0 0 0 rgba(128, 131, 255, 0);
-    }
-    50% {
-      box-shadow: 0 0 16px rgba(128, 131, 255, 0.15);
-    }
+  .heatmap-none .rdp-day_button {
+    background: var(--color-paper-raised);
+  }
+  .heatmap-low .rdp-day_button {
+    background: #fff0b8;
+  }
+  .heatmap-moderate .rdp-day_button {
+    background: #ffe27a;
+  }
+  .heatmap-high .rdp-day_button {
+    background: var(--color-acc-yellow);
+  }
+  .heatmap-danger .rdp-day_button {
+    background: var(--color-acc-coral);
+  }
+
+  .heatmap-legend-dot {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border: var(--border-width-thin) solid var(--color-ink);
+    border-radius: 2px;
+  }
+
+  .heatmap-legend-dot.heatmap-none {
+    background: var(--color-paper-raised);
+  }
+  .heatmap-legend-dot.heatmap-low {
+    background: #fff0b8;
+  }
+  .heatmap-legend-dot.heatmap-moderate {
+    background: #ffe27a;
+  }
+  .heatmap-legend-dot.heatmap-high {
+    background: var(--color-acc-yellow);
+  }
+  .heatmap-legend-dot.heatmap-danger {
+    background: var(--color-acc-coral);
   }
 
   .heatmap-tooltip {
@@ -424,5 +644,43 @@
   .heatmap-tooltip-card {
     overflow: hidden;
     word-break: break-word;
+  }
+
+  .notification-card-unread {
+    border-left: var(--border-width-thick) solid var(--color-acc-yellow);
+  }
+}
+
+/* Thick borders and hard fills are what accessibility guidance asks for anyway.
+   The two things that still have to be said out loud: */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  /* Press feedback falls back to a border-width change rather than travel. */
+  .nb-btn:active:not(:disabled) {
+    transform: none;
+    border-width: var(--border-width-thick);
+  }
+
+  .nb-rotate {
+    transform: none !important;
+  }
+}
+
+/* Windows high-contrast mode drops box-shadows entirely. Structure is carried
+   by `border`, never by shadow alone, so blocks keep their edges there. */
+@media (forced-colors: active) {
+  .nb-block,
+  .nb-btn,
+  .nb-input,
+  .nb-tag,
+  .nb-table {
+    box-shadow: none;
   }
 }

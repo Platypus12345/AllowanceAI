@@ -60,11 +60,11 @@ export default function AddTransactionForm({ categories = [], onAdded }) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-2xl bg-surface-container p-4 border border-outline-variant/40"
+      className="nb-block p-4"
     >
       <div className="grid gap-3 sm:grid-cols-[1fr_1.5fr_1fr_auto] sm:items-end">
         <label className="block">
-          <span className="text-xs text-on-surface-variant">Amount</span>
+          <span className="nb-label">Amount</span>
           <input
             type="number"
             inputMode="decimal"
@@ -73,27 +73,27 @@ export default function AddTransactionForm({ categories = [], onAdded }) {
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             placeholder="240"
-            className="mt-1 w-full rounded-xl bg-surface-container-high px-3 py-2 text-on-surface outline-none focus:ring-2 focus:ring-primary-container"
+            className="nb-input"
           />
         </label>
 
         <label className="block">
-          <span className="text-xs text-on-surface-variant">What for</span>
+          <span className="nb-label">What for</span>
           <input
             type="text"
             value={merchant}
             onChange={(e) => setMerchant(e.target.value)}
             placeholder="Campus canteen"
-            className="mt-1 w-full rounded-xl bg-surface-container-high px-3 py-2 text-on-surface outline-none focus:ring-2 focus:ring-primary-container"
+            className="nb-input"
           />
         </label>
 
         <label className="block">
-          <span className="text-xs text-on-surface-variant">Category</span>
+          <span className="nb-label">Category</span>
           <select
             value={categoryId}
             onChange={(e) => setCategoryId(e.target.value)}
-            className="mt-1 w-full rounded-xl bg-surface-container-high px-3 py-2 text-on-surface outline-none focus:ring-2 focus:ring-primary-container"
+            className="nb-input"
           >
             <option value="">None</option>
             {categories.map((c) => (
@@ -107,7 +107,7 @@ export default function AddTransactionForm({ categories = [], onAdded }) {
         <button
           type="submit"
           disabled={submitting}
-          className="rounded-xl bg-primary-container px-5 py-2.5 font-semibold text-on-primary-container disabled:opacity-60"
+          className="nb-btn nb-btn-primary"
         >
           {submitting ? 'Saving…' : 'Add'}
         </button>
@@ -115,7 +115,7 @@ export default function AddTransactionForm({ categories = [], onAdded }) {
 
       <div className="mt-3 flex items-center gap-4">
         {['debit', 'credit'].map((d) => (
-          <label key={d} className="flex items-center gap-2 text-sm text-on-surface-variant">
+          <label key={d} className="flex items-center gap-2 text-sm">
             <input
               type="radio"
               name="direction"
@@ -128,8 +128,16 @@ export default function AddTransactionForm({ categories = [], onAdded }) {
         ))}
       </div>
 
-      {error ? <p className="mt-3 text-sm text-error">{error}</p> : null}
-      {notice ? <p className="mt-3 text-sm text-secondary">{notice}</p> : null}
+      {error ? (
+        <p className="mt-3">
+          <span className="nb-tag nb-tag-coral">{error}</span>
+        </p>
+      ) : null}
+      {notice ? (
+        <p className="mt-3">
+          <span className="nb-tag nb-tag-teal">{notice}</span>
+        </p>
+      ) : null}
     </form>
   );
 }

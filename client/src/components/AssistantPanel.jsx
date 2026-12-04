@@ -16,6 +16,11 @@
 //    in neither the facts nor the retrieved rows — the panel says so, above the answer,
 //    and still shows the answer. Silently hiding it would mean the one case where the
 //    model invented a figure is the case the user never hears about.
+//
+// Styling per docs/Design.md §2: the answer is a block with the standard down-right
+// shadow; the question the user asked carries --shadow-hard-left. The shadow direction
+// alone says who spoke, which is the one place the global direction rule is broken on
+// purpose, because there the flip is carrying information rather than decorating.
 
 import { useCallback, useEffect, useState } from 'react';
 import api from '../api/axios';
@@ -26,30 +31,34 @@ const SUGGESTIONS = [
   'Am I on track with my budget?',
 ];
 
-const ARM_LABEL = {
-  both: 'keyword + semantic',
-  semantic: 'semantic',
-  keyword: 'keyword',
+const ARM = {
+  both: { label: 'KEYWORD + SEMANTIC', cls: 'nb-tag-teal' },
+  semantic: { label: 'SEMANTIC', cls: '' },
+  keyword: { label: 'KEYWORD', cls: 'nb-tag-yellow' },
 };
 
 function CitationList({ citations }) {
   if (!citations?.length) return null;
   return (
-    <div className="mt-4 border-t border-outline-variant/30 pt-3">
-      <p className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
-        Based on these transactions
-      </p>
-      <ul className="mt-2 space-y-1.5">
-        {citations.map((c, i) => (
-          <li key={`${c.source_id || 'row'}-${i}`} className="flex flex-wrap items-baseline gap-2">
-            <span className="font-mono text-xs text-on-surface-variant">{c.text}</span>
-            {c.found_by ? (
-              <span className="rounded-full bg-surface-container-high px-2 py-0.5 text-[10px] text-on-surface-variant">
-                {ARM_LABEL[c.found_by] || c.found_by}
-              </span>
-            ) : null}
-          </li>
-        ))}
+    <div className="mt-4 border-t-[length:var(--border-width-thin)] border-ink pt-3">
+      <p className="nb-label">Based on these transactions</p>
+      <ul className="space-y-2">
+        {citations.map((c, i) => {
+          const arm = ARM[c.found_by];
+          return (
+            <li
+              key={`${c.source_id || 'row'}-${i}`}
+              className="flex flex-wrap items-baseline gap-2"
+            >
+              <span className="font-mono text-xs">{c.text}</span>
+              {c.found_by ? (
+                <span className={`nb-tag nb-tag-mono ${arm?.cls ?? ''}`}>
+                  {arm?.label ?? c.found_by}
+                </span>
+              ) : null}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
@@ -66,39 +75,41 @@ function RetrievalDetail({ retrieval }) {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="text-xs font-semibold text-on-surface-variant hover:text-on-surface"
+        className="text-xs font-bold uppercase tracking-widest underline underline-offset-4"
       >
         {open ? 'Hide retrieval detail' : 'How were these found?'}
       </button>
       {open ? (
-        <div className="mt-2 rounded-xl bg-surface-container-high p-3 text-xs text-on-surface-variant">
-          <p>
+        <div className="mt-3 space-y-3">
+          <p className="text-xs">
             Two searches ran over your transactions and their rankings were fused with
             Reciprocal Rank Fusion (k={retrieval.rrf_k}): a semantic vector search and a
             keyword full-text search. {byArm.both || 0} row(s) were found by both,{' '}
             {byArm.semantic_only || 0} by semantic search alone and {byArm.keyword_only || 0} by
             keyword alone.
           </p>
-          <table className="mt-3 w-full text-left">
-            <thead>
-              <tr className="text-[10px] uppercase tracking-wider">
-                <th className="pb-1 pr-2">Score</th>
-                <th className="pb-1 pr-2">Semantic</th>
-                <th className="pb-1 pr-2">Keyword</th>
-                <th className="pb-1">Transaction</th>
-              </tr>
-            </thead>
-            <tbody className="font-mono">
-              {retrieval.results.map((r) => (
-                <tr key={r.id} className="border-t border-outline-variant/20">
-                  <td className="py-1 pr-2">{r.rrf_score?.toFixed(5)}</td>
-                  <td className="py-1 pr-2">{r.dense_rank ?? '—'}</td>
-                  <td className="py-1 pr-2">{r.lexical_rank ?? '—'}</td>
-                  <td className="py-1">{r.text}</td>
+          <div className="overflow-x-auto">
+            <table className="nb-table nb-block-flat text-xs">
+              <thead>
+                <tr>
+                  <th scope="col">Score</th>
+                  <th scope="col">Semantic</th>
+                  <th scope="col">Keyword</th>
+                  <th scope="col">Transaction</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="font-mono">
+                {retrieval.results.map((r) => (
+                  <tr key={r.id}>
+                    <td className="whitespace-nowrap">{r.rrf_score?.toFixed(5)}</td>
+                    <td className="whitespace-nowrap">{r.dense_rank ?? '—'}</td>
+                    <td className="whitespace-nowrap">{r.lexical_rank ?? '—'}</td>
+                    <td>{r.text}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       ) : null}
     </div>
@@ -110,6 +121,7 @@ export default function AssistantPanel() {
   const [question, setQuestion] = useState('');
   const [asking, setAsking] = useState(false);
   const [result, setResult] = useState(null);
+  const [asked, setAsked] = useState(null);
   const [error, setError] = useState(null);
   const [backfill, setBackfill] = useState(null);
 
@@ -137,6 +149,7 @@ export default function AssistantPanel() {
       setAsking(true);
       setError(null);
       setResult(null);
+      setAsked(q);
       try {
         const res = await api.post('/assistant/ask', { question: q });
         setResult(res.data);
@@ -169,19 +182,22 @@ export default function AssistantPanel() {
   if (configured !== true) return null;
 
   return (
-    <div className="rounded-2xl border border-outline-variant/40 bg-surface-container p-5">
-      <h2 className="text-lg font-bold">Ask about your money</h2>
-      <p className="mt-1 text-sm text-on-surface-variant">
-        Answers come from your own transactions. Totals are read straight from the database,
-        never estimated.
-      </p>
+    <section>
+      <div className="mb-3">
+        <h2 className="text-xl uppercase tracking-tight">Ask about your money</h2>
+        <p className="mt-1 text-sm text-ink-soft">
+          Answers come from your own transactions. Totals are read straight from the database,
+          never estimated.
+        </p>
+        <hr className="nb-rule mt-2" />
+      </div>
 
       <form
         onSubmit={(e) => {
           e.preventDefault();
           submit();
         }}
-        className="mt-4 flex flex-wrap gap-2"
+        className="flex flex-wrap gap-2"
       >
         <label className="sr-only" htmlFor="assistant-question">
           Your question
@@ -193,12 +209,12 @@ export default function AssistantPanel() {
           placeholder="How much did I spend on food this month?"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          className="min-w-0 flex-1 rounded-xl border border-outline-variant bg-surface-container-high px-4 py-2.5 text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-primary-container"
+          className="nb-input min-w-0 flex-1"
         />
         <button
           type="submit"
           disabled={asking || !question.trim()}
-          className="rounded-full bg-primary-container px-5 py-2.5 text-sm font-semibold text-on-primary-container disabled:opacity-50"
+          className="nb-btn nb-btn-primary"
         >
           {asking ? 'Thinking…' : 'Ask'}
         </button>
@@ -214,7 +230,7 @@ export default function AssistantPanel() {
               submit(s);
             }}
             disabled={asking}
-            className="rounded-full border border-outline-variant px-3 py-1 text-xs text-on-surface-variant hover:bg-surface-container-high disabled:opacity-50"
+            className="nb-btn nb-block-flat px-3 py-1 text-xs"
           >
             {s}
           </button>
@@ -222,21 +238,40 @@ export default function AssistantPanel() {
       </div>
 
       {error ? (
-        <div className="mt-4 rounded-xl border border-error/40 bg-error-container/20 p-3">
+        <div className="nb-block mt-4 p-3" style={{ background: 'var(--color-acc-coral)' }}>
           <p className="text-sm">{error}</p>
         </div>
       ) : null}
 
+      {/* The question, aligned right with a flipped shadow. */}
+      {asked && (asking || result) ? (
+        <div className="mt-4 flex justify-end">
+          <div className="nb-block nb-block-mine nb-block-flat max-w-[85%] px-3 py-2">
+            <p className="text-sm">{asked}</p>
+          </div>
+        </div>
+      ) : null}
+
+      {asking ? (
+        <p className="mt-4 text-sm text-ink-soft">
+          Searching your transactions…{' '}
+          <span className="text-xs">(the first question after a quiet spell is slow)</span>
+        </p>
+      ) : null}
+
       {result ? (
-        <div className="mt-4 rounded-xl bg-surface-container-high p-4">
+        <div className="nb-block mt-4 p-4">
           {/* Shown above the answer, not instead of it. The one case where the model
               invented a figure must not be the case the user never hears about. */}
           {result.grounded === false ? (
-            <div className="mb-3 rounded-lg border border-error/40 bg-error-container/20 p-2.5">
+            <div
+              className="nb-block nb-block-flat mb-3 p-3"
+              style={{ background: 'var(--color-acc-coral)' }}
+            >
+              <p className="nb-label mb-1">Check this one</p>
               <p className="text-xs">
-                <span className="font-semibold">Check this one.</span> The answer mentions{' '}
-                {result.ungrounded_numbers?.join(', ')}, which did not come from your
-                transactions or your totals. Trust the dashboard figures over this.
+                The answer mentions {result.ungrounded_numbers?.join(', ')}, which did not come
+                from your transactions or your totals. Trust the dashboard figures over this.
               </p>
             </div>
           ) : null}
@@ -244,24 +279,26 @@ export default function AssistantPanel() {
           <p className="whitespace-pre-wrap text-sm">{result.answer}</p>
 
           {result.notes?.some((n) => n.includes('no indexed history')) ? (
-            <div className="mt-3 rounded-lg bg-surface-container p-2.5">
-              <p className="text-xs text-on-surface-variant">
-                None of your transactions are indexed for search yet, so this answer used
-                your totals only.
+            <div className="nb-block nb-block-flat mt-3 p-3">
+              <p className="text-xs">
+                None of your transactions are indexed for search yet, so this answer used your
+                totals only.
               </p>
               <button
                 type="button"
                 onClick={runBackfill}
                 disabled={backfill?.running}
-                className="mt-2 rounded-full border border-outline-variant px-3 py-1 text-xs font-semibold disabled:opacity-50"
+                className="nb-btn mt-2 px-3 py-1 text-xs"
               >
                 {backfill?.running ? 'Indexing…' : 'Index my history'}
               </button>
               {backfill && !backfill.running ? (
-                <p className="mt-1.5 text-xs text-on-surface-variant">
-                  {backfill.error
-                    ? backfill.error
-                    : `Indexed ${backfill.indexed} of ${backfill.transactions} transactions. Ask again.`}
+                <p className="mt-2 text-xs">
+                  {backfill.error ? (
+                    <span className="nb-tag nb-tag-coral">{backfill.error}</span>
+                  ) : (
+                    `Indexed ${backfill.indexed} of ${backfill.transactions} transactions. Ask again.`
+                  )}
                 </p>
               ) : null}
             </div>
@@ -271,6 +308,6 @@ export default function AssistantPanel() {
           <RetrievalDetail retrieval={result.retrieval} />
         </div>
       ) : null}
-    </div>
+    </section>
   );
 }

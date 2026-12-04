@@ -61,38 +61,39 @@ export default function V1RetiredPage() {
   const info = RETIRED[pathname] || FALLBACK;
 
   return (
-    <div className="min-h-screen bg-surface text-on-surface">
-      <div className="mx-auto max-w-2xl px-5 py-16">
-        <p className="text-sm font-semibold uppercase tracking-wider text-on-surface-variant">
-          {info.superseded ? 'Replaced' : 'Being rebuilt'}
-        </p>
-        <h1 className="mt-2 text-3xl font-extrabold tracking-tight">{info.name}</h1>
+    <div className="min-h-screen">
+      <div className="mx-auto max-w-[720px] px-4 py-16">
+        <span className={`nb-tag ${info.superseded ? 'nb-tag-teal' : 'nb-tag-yellow'}`}>
+          {info.superseded ? 'REPLACED' : 'BEING REBUILT'}
+        </span>
+        <h1 className="mt-3 text-3xl uppercase tracking-tight">{info.name}</h1>
+        <hr className="nb-rule mt-3" />
 
-        <div className="mt-8 rounded-2xl border border-outline-variant/40 bg-surface-container p-6">
+        <div className="nb-block mt-8 p-6">
           <dl className="space-y-5 text-sm">
             <div>
-              <dt className="font-semibold text-on-surface">What it did</dt>
-              <dd className="mt-1 text-on-surface-variant">{info.was}</dd>
+              <dt className="nb-label">What it did</dt>
+              <dd>{info.was}</dd>
             </div>
             <div>
-              <dt className="font-semibold text-on-surface">
+              <dt className="nb-label">
                 {info.superseded ? 'Where it went' : 'What it is waiting on'}
               </dt>
-              <dd className="mt-1 text-on-surface-variant">{info.needs}</dd>
+              <dd>{info.needs}</dd>
             </div>
           </dl>
         </div>
 
-        <p className="mt-6 text-sm text-on-surface-variant">
+        <p className="mt-6 text-sm text-ink-soft">
           AllowanceAI is being rebuilt on PostgreSQL. The dashboard, budgets, goals,
           transactions and SMS ingestion are already on the new backend.{' '}
-          <span className="text-on-surface">No data was deleted</span> — these screens are
+          <span className="font-bold text-ink">No data was deleted</span> — these screens are
           unrouted, not removed.
         </p>
 
         <Link
           to="/"
-          className="mt-8 inline-block rounded-full bg-primary-container px-5 py-2.5 text-sm font-semibold text-on-primary-container"
+          className="nb-btn nb-btn-primary mt-8"
         >
           Back to your dashboard
         </Link>

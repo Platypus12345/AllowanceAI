@@ -1,9 +1,53 @@
+// Auth entry. Four views behind one route: landing, signup, login, forgot.
+//
+// Styled per docs/Design.md §2: full-bleed --acc-yellow, one off-white bordered block,
+// rotated -1.5deg. This is the only screen that uses the rotation, because it is the only
+// one with no data to misalign — the class drops the rotation under 480px and under
+// prefers-reduced-motion.
+
 import { useState, useEffect } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
 import { validateRegistration } from '../utils/validation';
 import { toast } from '../utils/toastBus';
+
+/** The yellow canvas every view sits on. */
+function AuthShell({ children, rotate = false }) {
+  return (
+    <div
+      className="min-h-screen flex flex-col items-center justify-center px-4 py-10"
+      style={{ background: 'var(--color-acc-yellow)' }}
+    >
+      <div className="w-full max-w-md">
+        <h1 className="mb-5 text-center font-display text-4xl uppercase tracking-tight sm:text-5xl">
+          AllowanceAI
+        </h1>
+        <div className={rotate ? 'nb-rotate' : undefined}>{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function BackButton({ onClick }) {
+  return (
+    <button type="button" onClick={onClick} className="nb-btn nb-block-flat mb-4 px-3 py-1 text-sm">
+      ← Back
+    </button>
+  );
+}
+
+function ErrorNote({ children }) {
+  if (!children) return null;
+  return (
+    <div
+      className="nb-block nb-block-flat mb-4 p-3"
+      style={{ background: 'var(--color-acc-coral)' }}
+    >
+      <p className="text-sm">{children}</p>
+    </div>
+  );
+}
 
 export default function LoginPage() {
   const { user, loginWithGoogle, googleLoginLoading, cancelGoogleLoginLoading, refreshAuth } = useAuth();
@@ -50,7 +94,6 @@ export default function LoginPage() {
     email: '',
     password: '',
   });
-
 
   if (user) {
     return <Navigate to="/dashboard" replace />;
@@ -110,70 +153,37 @@ export default function LoginPage() {
     }
   };
 
-  const inputClass =
-    'w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-slate-500 focus:outline-none focus:border-secondary transition-colors font-plus';
-
   if (view === 'landing') {
     return (
-      <div className="min-h-screen bg-surface flex flex-col items-center justify-center px-5 relative overflow-hidden">
-        <div className="fixed -top-[20%] -left-[10%] w-[60%] h-[60%] bg-primary/10 blur-[120px] rounded-full pointer-events-none" />
-        <div className="fixed top-[40%] -right-[15%] w-[50%] h-[50%] bg-secondary/10 blur-[100px] rounded-full pointer-events-none" />
+      <AuthShell rotate>
+        <div className="nb-block p-6">
+          <p className="nb-label">Your AI money mentor</p>
 
-        <div className="w-full max-w-md z-10">
-          <div className="text-center mb-8">
-            <div className="inline-flex items-center justify-center p-3 mb-4 rounded-2xl bg-white/5 border border-white/10">
-              <span className="material-symbols-outlined text-4xl text-primary filled">account_balance_wallet</span>
-            </div>
-            <h1 className="text-5xl font-plus font-extrabold bg-gradient-to-r from-indigo-400 to-teal-400 bg-clip-text text-transparent">
-              AllowanceAI
-            </h1>
-            <p className="text-on-surface-variant mt-2 font-plus">Your AI money mentor</p>
-          </div>
-
-          <div className="glass-card rounded-[32px] p-6 mb-6 space-y-4 border border-white/10">
+          <ul className="mt-4 space-y-3">
             {[
-              { icon: 'sms', title: 'Track expenses automatically', sub: 'Synced via SMS notifications' },
-              { icon: 'psychology', title: 'AI budget advice', sub: 'Personalized to your hostel life' },
-              { icon: 'flag', title: 'Survive till month end', sub: 'Smart warnings every month' },
+              { title: 'Track expenses automatically', sub: 'Synced from your bank SMS' },
+              { title: 'Ask about your own money', sub: 'Answers cite the transactions they used' },
+              { title: 'Know what is safe to spend', sub: 'And the maths behind the number' },
             ].map((item) => (
-              <div key={item.title} className="flex items-start gap-4">
-                <div className="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center flex-shrink-0">
-                  <span className="material-symbols-outlined text-primary">{item.icon}</span>
-                </div>
-                <div>
-                  <p className="font-plus font-bold text-on-surface">{item.title}</p>
-                  <p className="text-xs text-on-surface-variant mt-0.5">{item.sub}</p>
-                </div>
-              </div>
+              <li key={item.title} className="nb-block nb-block-flat p-3">
+                <p className="font-display text-sm uppercase">{item.title}</p>
+                <p className="mt-0.5 text-xs text-ink-soft">{item.sub}</p>
+              </li>
             ))}
-          </div>
+          </ul>
 
-          {error ? (
-            <p className="mb-3 text-sm text-red-400 font-plus text-center">{error}</p>
-          ) : null}
+          <hr className="nb-rule my-5" />
+
+          <ErrorNote>{error}</ErrorNote>
 
           <div className="space-y-3">
             <button
               type="button"
               onClick={handleGoogleLogin}
               disabled={googleLoginLoading}
-              className="w-full h-14 bg-white text-slate-900 rounded-2xl flex items-center justify-center gap-3 font-plus font-bold text-base active:scale-95 transition-all disabled:opacity-70 disabled:cursor-wait"
+              className="nb-btn nb-btn-primary w-full py-3"
             >
-              {googleLoginLoading ? (
-                <>
-                  <span className="material-symbols-outlined animate-spin text-lg">progress_activity</span>
-                  Waking up server…
-                </>
-              ) : (
-                <>
-                  <img
-                    src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"
-                    alt="Google"
-                    className="w-5 h-5"
-                  />
-                  Continue with Google
-                </>
-              )}
+              {googleLoginLoading ? 'Waking up server…' : 'Continue with Google'}
             </button>
 
             <button
@@ -182,9 +192,9 @@ export default function LoginPage() {
                 setView('signup');
                 setError('');
               }}
-              className="w-full h-14 bg-primary-container text-white rounded-2xl font-plus font-bold text-base active:scale-95 transition-all shadow-lg shadow-indigo-500/20"
+              className="nb-btn w-full py-3"
             >
-              Create Account
+              Create account
             </button>
 
             <button
@@ -193,123 +203,128 @@ export default function LoginPage() {
                 setView('login');
                 setError('');
               }}
-              className="w-full text-center text-on-surface-variant py-3 hover:text-on-surface transition-colors font-plus font-bold"
+              className="nb-btn nb-block-flat w-full py-2 text-sm"
             >
-              Sign in with Email
+              Sign in with email
             </button>
           </div>
         </div>
-      </div>
+      </AuthShell>
     );
   }
 
   if (view === 'signup') {
     return (
-      <div className="min-h-screen bg-surface flex flex-col items-center justify-center px-5 relative overflow-hidden">
-        <div className="fixed -top-[20%] -left-[10%] w-[60%] h-[60%] bg-primary/10 blur-[120px] rounded-full pointer-events-none" />
-        <div className="w-full max-w-md z-10">
-          <button
-            type="button"
-            onClick={() => {
-              setView('landing');
-              setError('');
-            }}
-            className="flex items-center gap-2 text-on-surface-variant mb-6 hover:text-on-surface transition-colors font-plus"
-          >
-            ← Back
-          </button>
+      <AuthShell>
+        <BackButton
+          onClick={() => {
+            setView('landing');
+            setError('');
+          }}
+        />
+        <form onSubmit={handleSignup} className="nb-block p-6">
+          <h2 className="text-2xl uppercase tracking-tight">Create your account</h2>
+          <hr className="nb-rule mt-2 mb-4" />
 
-          <h2 className="text-3xl font-plus font-bold text-on-surface mb-2">Create your account</h2>
-          <p className="text-on-surface-variant mb-6 font-plus">Join thousands of hostel students saving smarter</p>
+          <ErrorNote>{error}</ErrorNote>
 
-          <form onSubmit={handleSignup} className="glass-card rounded-3xl p-6 space-y-4 border border-white/10">
-            {error && (
-              <div className="bg-error/10 border border-error/30 rounded-xl p-3 text-error text-sm font-plus">
-                {error}
-              </div>
-            )}
-
+          <div className="space-y-4">
             <div>
-              <label className="text-xs text-on-surface-variant uppercase tracking-wide mb-1 block font-plus font-bold">
-                Full Name
+              <label className="nb-label" htmlFor="signup-name">
+                Full name
               </label>
               <input
+                id="signup-name"
                 type="text"
                 placeholder="Aditya Singh"
                 value={signupData.name}
                 onChange={(e) => setSignupData({ ...signupData, name: e.target.value })}
                 required
-                className={inputClass}
+                className="nb-input"
               />
             </div>
 
             <div>
-              <label className="text-xs text-on-surface-variant uppercase tracking-wide mb-1 block font-plus font-bold">
+              <label className="nb-label" htmlFor="signup-email">
                 Email
               </label>
               <input
+                id="signup-email"
                 type="email"
-                placeholder="aditya@example.com"
+                placeholder="you@example.com"
                 value={signupData.email}
                 onChange={(e) => setSignupData({ ...signupData, email: e.target.value })}
                 required
-                className={inputClass}
+                className="nb-input"
               />
             </div>
 
             <div>
-              <label className="text-xs text-on-surface-variant uppercase tracking-wide mb-1 block font-plus font-bold">
+              <label className="nb-label" htmlFor="signup-password">
                 Password
               </label>
               <input
+                id="signup-password"
                 type="password"
                 placeholder="Min 8 characters"
                 value={signupData.password}
                 onChange={(e) => setSignupData({ ...signupData, password: e.target.value })}
                 required
-                className={inputClass}
+                className="nb-input"
               />
-              {signupData.password && (
+              {/* Discrete segments, and a word for the verdict — strength is never
+                  carried by colour alone (Design.md §6). */}
+              {signupData.password ? (
                 <div className="mt-2">
-                  <div className="h-1 rounded-full bg-white/10">
+                  <div className="nb-meter" style={{ height: '0.75rem' }}>
                     <div
-                      className={`h-full rounded-full transition-all ${
-                        signupData.password.length < 8
-                          ? 'w-1/3 bg-error'
-                          : signupData.password.length < 12
-                            ? 'w-2/3 bg-tertiary'
-                            : 'w-full bg-secondary'
-                      }`}
+                      className={
+                        signupData.password.length < 8 ? 'nb-meter-over' : 'nb-meter-fill'
+                      }
+                      style={{
+                        width:
+                          signupData.password.length < 8
+                            ? '33%'
+                            : signupData.password.length < 12
+                              ? '66%'
+                              : '100%',
+                      }}
                     />
                   </div>
+                  <p className="mt-1 text-xs font-bold uppercase tracking-widest">
+                    {signupData.password.length < 8
+                      ? 'Too short'
+                      : signupData.password.length < 12
+                        ? 'OK'
+                        : 'Strong'}
+                  </p>
                 </div>
-              )}
+              ) : null}
             </div>
 
             <div>
-              <label className="text-xs text-on-surface-variant uppercase tracking-wide mb-1 block font-plus font-bold">
-                Confirm Password
+              <label className="nb-label" htmlFor="signup-confirm">
+                Confirm password
               </label>
               <input
+                id="signup-confirm"
                 type="password"
                 placeholder="Repeat password"
                 value={signupData.confirmPassword}
                 onChange={(e) => setSignupData({ ...signupData, confirmPassword: e.target.value })}
                 required
-                className={inputClass}
+                className="nb-input"
               />
             </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full h-14 bg-primary-container rounded-2xl font-plus font-bold text-white active:scale-95 transition-all disabled:opacity-50 shadow-lg shadow-indigo-500/30"
-            >
-              {loading ? 'Creating account...' : 'Get Started'}
+            <button type="submit" disabled={loading} className="nb-btn nb-btn-primary w-full py-3">
+              {loading ? 'Creating account…' : 'Get started'}
             </button>
-          </form>
+          </div>
 
-          <p className="text-center text-on-surface-variant mt-4 font-plus">
+          <hr className="nb-rule my-5" />
+
+          <p className="text-center text-sm">
             Already have an account?{' '}
             <button
               type="button"
@@ -317,67 +332,59 @@ export default function LoginPage() {
                 setView('login');
                 setError('');
               }}
-              className="text-secondary font-bold hover:underline"
+              className="font-bold underline underline-offset-4"
             >
               Sign in
             </button>
           </p>
-        </div>
-      </div>
+        </form>
+      </AuthShell>
     );
   }
 
   if (view === 'login') {
     return (
-      <div className="min-h-screen bg-surface flex flex-col items-center justify-center px-5 relative overflow-hidden">
-        <div className="fixed -top-[20%] -left-[10%] w-[60%] h-[60%] bg-primary/10 blur-[120px] rounded-full pointer-events-none" />
-        <div className="w-full max-w-md z-10">
-          <button
-            type="button"
-            onClick={() => {
-              setView('landing');
-              setError('');
-            }}
-            className="flex items-center gap-2 text-on-surface-variant mb-6 hover:text-on-surface transition-colors font-plus"
-          >
-            ← Back
-          </button>
+      <AuthShell>
+        <BackButton
+          onClick={() => {
+            setView('landing');
+            setError('');
+          }}
+        />
+        <form onSubmit={handleLogin} className="nb-block p-6">
+          <h2 className="text-2xl uppercase tracking-tight">Welcome back</h2>
+          <hr className="nb-rule mt-2 mb-4" />
 
-          <h2 className="text-3xl font-plus font-bold text-on-surface mb-2">Welcome back</h2>
-          <p className="text-on-surface-variant mb-6 font-plus">Sign in to your AllowanceAI account</p>
+          <ErrorNote>{error}</ErrorNote>
 
-          <form onSubmit={handleLogin} className="glass-card rounded-3xl p-6 space-y-4 border border-white/10">
-            {error && (
-              <div className="bg-error/10 border border-error/30 rounded-xl p-3 text-error text-sm font-plus">
-                {error}
-              </div>
-            )}
-
+          <div className="space-y-4">
             <div>
-              <label className="text-xs text-on-surface-variant uppercase tracking-wide mb-1 block font-plus font-bold">
+              <label className="nb-label" htmlFor="login-email">
                 Email
               </label>
               <input
+                id="login-email"
                 type="email"
-                placeholder="aditya@example.com"
+                placeholder="you@example.com"
                 value={loginData.email}
                 onChange={(e) => setLoginData({ ...loginData, email: e.target.value })}
                 required
-                className={inputClass}
+                className="nb-input"
               />
             </div>
 
             <div>
-              <label className="text-xs text-on-surface-variant uppercase tracking-wide mb-1 block font-plus font-bold">
+              <label className="nb-label" htmlFor="login-password">
                 Password
               </label>
               <input
+                id="login-password"
                 type="password"
                 placeholder="Your password"
                 value={loginData.password}
                 onChange={(e) => setLoginData({ ...loginData, password: e.target.value })}
                 required
-                className={inputClass}
+                className="nb-input"
               />
               <button
                 type="button"
@@ -385,22 +392,20 @@ export default function LoginPage() {
                   setView('forgot');
                   setError('');
                 }}
-                className="text-xs text-secondary mt-1 hover:underline float-right font-plus"
+                className="mt-2 text-xs font-bold uppercase tracking-widest underline underline-offset-4"
               >
                 Forgot password?
               </button>
             </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full h-14 bg-primary-container rounded-2xl font-plus font-bold text-white active:scale-95 transition-all disabled:opacity-50 shadow-lg shadow-indigo-500/30 mt-2"
-            >
-              {loading ? 'Signing in...' : 'Sign In'}
+            <button type="submit" disabled={loading} className="nb-btn nb-btn-primary w-full py-3">
+              {loading ? 'Signing in…' : 'Sign in'}
             </button>
-          </form>
+          </div>
 
-          <p className="text-center text-on-surface-variant mt-4 font-plus">
+          <hr className="nb-rule my-5" />
+
+          <p className="text-center text-sm">
             Don&apos;t have an account?{' '}
             <button
               type="button"
@@ -408,13 +413,13 @@ export default function LoginPage() {
                 setView('signup');
                 setError('');
               }}
-              className="text-secondary font-bold hover:underline"
+              className="font-bold underline underline-offset-4"
             >
               Sign up
             </button>
           </p>
-        </div>
-      </div>
+        </form>
+      </AuthShell>
     );
   }
 
@@ -431,48 +436,43 @@ export default function LoginPage() {
     // the night before a demo. Until then this screen says what is true and points at
     // the sign-in path that does work. Tracked in Tracker.md.
     return (
-      <div className="min-h-screen bg-surface flex flex-col items-center justify-center px-5 relative overflow-hidden">
-        <div className="w-full max-w-md z-10">
+      <AuthShell>
+        <BackButton
+          onClick={() => {
+            setView('login');
+            setError('');
+          }}
+        />
+        <div className="nb-block p-6">
+          <h2 className="text-2xl uppercase tracking-tight">Reset password</h2>
+          <hr className="nb-rule mt-2 mb-4" />
+
+          <p className="nb-tag nb-tag-coral">NOT AVAILABLE YET</p>
+
+          <p className="mt-4 text-sm">
+            AllowanceAI is being rebuilt on a new backend and password reset is one of the
+            pieces still to be reconnected. We would rather tell you that than show you a
+            &ldquo;check your inbox&rdquo; message for an email that never arrives.
+          </p>
+
+          <p className="mt-3 text-sm">
+            <span className="font-bold">Sign in with Google instead.</span> If your account
+            was created with the same email address, Google sign-in links to it and logs you
+            straight in — no password needed.
+          </p>
+
           <button
             type="button"
             onClick={() => {
               setView('login');
               setError('');
             }}
-            className="flex items-center gap-2 text-on-surface-variant mb-6 hover:text-on-surface transition-colors font-plus"
+            className="nb-btn nb-btn-primary mt-5 w-full py-3"
           >
-            ← Back
+            Back to sign in
           </button>
-
-          <h2 className="text-3xl font-plus font-bold text-on-surface mb-2">Reset password</h2>
-
-          <div className="glass-card rounded-3xl p-6 border border-white/10 space-y-4">
-            <p className="text-on-surface font-plus font-bold">
-              Email password reset is not available yet.
-            </p>
-            <p className="text-on-surface-variant text-sm font-plus">
-              AllowanceAI is being rebuilt on a new backend and password reset is one of
-              the pieces still to be reconnected. We would rather tell you that than show
-              you a &ldquo;check your inbox&rdquo; message for an email that never arrives.
-            </p>
-            <p className="text-on-surface-variant text-sm font-plus">
-              <span className="text-on-surface font-bold">Sign in with Google instead.</span>{' '}
-              If your account was created with the same email address, Google sign-in links
-              to it and logs you straight in — no password needed.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setView('login');
-                setError('');
-              }}
-              className="w-full h-14 bg-primary-container rounded-2xl font-plus font-bold text-white active:scale-95 transition-all"
-            >
-              Back to sign in
-            </button>
-          </div>
         </div>
-      </div>
+      </AuthShell>
     );
   }
 

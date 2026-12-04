@@ -1,4 +1,5 @@
-// Safety score + safe-to-spend — the Phase 3 dashboard metrics.
+// Safety score + safe-to-spend — the Phase 3 dashboard metrics, and the dashboard's
+// single accent-filled focal block (docs/Design.md §1).
 //
 // Reads the `health` block that GET /api/dashboard/summary now returns. All the
 // arithmetic lives in server/services/spendingHealth.js; this file renders it and does
@@ -15,7 +16,6 @@
 
 import { useState } from 'react';
 import api from '../api/axios';
-import { ProgressRing } from './ui/ProgressRing';
 
 const inr = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -28,29 +28,54 @@ function money(value) {
 }
 
 // Matches the status bands in server/services/spendingHealth.js. `status` is about
-// TODAY'S PACE, so this tone is only ever applied to today's figures.
-const TONE = {
-  safe: { ring: '#44e2cd', text: 'text-secondary' },
-  moderate: { ring: '#8083ff', text: 'text-on-surface' },
-  tight: { ring: '#ffb690', text: 'text-tertiary' },
-  danger: { ring: '#ffb4ab', text: 'text-error' },
+// TODAY'S PACE, so this tag is only ever applied to today's figures.
+//
+// Everything inside the focal block sits on --acc-yellow, where only ink passes
+// contrast (Design.md §6). So the verdict is carried by a bordered sticker-tag's FILL
+// rather than by coloured text, which would otherwise be teal-on-yellow and unreadable.
+const STATUS_TAG = {
+  safe: 'nb-tag-teal',
+  moderate: '',
+  tight: 'nb-tag-yellow',
+  danger: 'nb-tag-coral',
 };
 
-// The ring is coloured by the SCORE, not by the status, and this is deliberate.
+const SCORE_CELLS = 10;
+
+// The score meter is filled by the SCORE, not by the status, and this is deliberate.
 //
 // The two numbers answer different questions: `safetyScore` is how much of the month's
 // money survives, and `status` is whether today's pace is sustainable. They legitimately
 // disagree — spending 2,144 in one day on a 12,000 allowance leaves 82% of the month
 // intact while being 152% of today's safe rate. Both figures are right.
 //
-// Colouring an 82 ring red because today was heavy made the card read as a contradiction
-// (observed in an end-to-end run before this was changed). So the ring tracks the score it
-// displays, today's pace gets its own clearly-labelled badge, and the card states in words
-// that they measure different things.
-function scoreTone(score) {
-  if (score >= 60) return { ring: '#44e2cd', text: 'text-secondary' };
-  if (score >= 30) return { ring: '#ffb690', text: 'text-tertiary' };
-  return { ring: '#ffb4ab', text: 'text-error' };
+// Showing an 82 as "danger" because today was heavy made the card read as a contradiction
+// (observed in an end-to-end run before this was changed). So the meter tracks the score
+// it displays, today's pace gets its own clearly-labelled tag, and the card states in
+// words that they measure different things.
+//
+// Ten discrete cells rather than a ring: the score is built from thresholds, and a smooth
+// arc would overstate its precision (Design.md §2).
+function ScoreMeter({ score }) {
+  const filled = Math.round((Math.max(0, Math.min(100, score)) / 100) * SCORE_CELLS);
+  return (
+    <div
+      className="nb-score"
+      role="meter"
+      aria-valuenow={score}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-label={`${score}% of this month's money still intact`}
+    >
+      {Array.from({ length: SCORE_CELLS }, (_, i) => (
+        <div
+          key={i}
+          className="nb-score-cell"
+          style={{ background: i < filled ? 'var(--color-ink)' : 'var(--color-paper-raised)' }}
+        />
+      ))}
+    </div>
+  );
 }
 
 /** Prompt shown when there is no allowance and no monthly budget to divide. */
@@ -80,9 +105,9 @@ function SetAllowance({ onSaved }) {
   };
 
   return (
-    <div className="rounded-2xl border border-outline-variant/40 bg-surface-container p-5">
-      <h2 className="text-lg font-bold">How much do you have this month?</h2>
-      <p className="mt-1 text-sm text-on-surface-variant">
+    <div className="nb-block nb-block-focal p-5">
+      <h2 className="text-xl uppercase tracking-tight">How much do you have this month?</h2>
+      <p className="mt-2 text-sm">
         Tell us your monthly allowance and we will work out what is safe to spend each day.
         Without it there is nothing to divide, so we would rather ask than guess.
       </p>
@@ -99,17 +124,17 @@ function SetAllowance({ onSaved }) {
           placeholder="e.g. 8000"
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          className="w-40 rounded-xl border border-outline-variant bg-surface-container-high px-4 py-2.5 text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-primary-container"
+          className="nb-input w-40"
         />
-        <button
-          type="submit"
-          disabled={saving}
-          className="rounded-full bg-primary-container px-5 py-2.5 text-sm font-semibold text-on-primary-container disabled:opacity-50"
-        >
+        <button type="submit" disabled={saving} className="nb-btn">
           {saving ? 'Saving…' : 'Set allowance'}
         </button>
       </form>
-      {error ? <p className="mt-2 text-sm text-error">{error}</p> : null}
+      {error ? (
+        <p className="mt-3">
+          <span className="nb-tag nb-tag-coral">{error}</span>
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -125,92 +150,87 @@ export default function SpendingHealthCard({ health, onChanged }) {
     return <SetAllowance onSaved={onChanged} />;
   }
 
-  const tone = TONE[health.status] || TONE.moderate;
-  const ringTone = scoreTone(health.safetyScore);
+  const statusTag = STATUS_TAG[health.status] ?? '';
 
   return (
-    <div className="rounded-2xl border border-outline-variant/40 bg-surface-container p-5">
-      <div className="flex flex-wrap items-center gap-6">
-        <ProgressRing percentage={health.safetyScore} size={116} strokeWidth={10} color={ringTone.ring}>
-          <span className={`text-2xl font-extrabold tracking-tight ${ringTone.text}`}>
-            {health.safetyScore}%
-          </span>
-          <span className="text-[10px] uppercase tracking-wider text-on-surface-variant">
-            month left
-          </span>
-        </ProgressRing>
+    <div className="nb-block nb-block-focal p-5 sm:p-6">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <p className="nb-label mb-0">Safe to spend today</p>
+        <span className={`nb-tag ${statusTag}`}>TODAY: {health.statusLabel}</span>
+      </div>
 
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <p className="text-sm text-on-surface-variant">Safe to spend today</p>
-            <span
-              className={`rounded-full bg-surface-container-high px-2.5 py-0.5 text-[11px] font-semibold ${tone.text}`}
-            >
-              today: {health.statusLabel}
-            </span>
-          </div>
+      {/* The one hero number on the screen. */}
+      <p className="mt-2 font-display text-5xl leading-none tracking-tight sm:text-6xl">
+        {money(health.safeToSpendToday)}
+      </p>
 
-          <p className={`mt-1 text-4xl font-extrabold tracking-tight ${tone.text}`}>
-            {money(health.safeToSpendToday)}
-          </p>
+      <p className="mt-3 text-sm">
+        {health.exhausted ? (
+          health.message
+        ) : (
+          <>
+            {money(health.safeToSpendPerDay)}/day for the {health.daysLeft} day
+            {health.daysLeft === 1 ? '' : 's'} left · {money(health.remaining)} of{' '}
+            {money(health.budget)} remaining
+          </>
+        )}
+      </p>
 
-          <p className="mt-2 text-sm text-on-surface-variant">
-            {health.exhausted ? (
-              health.message
-            ) : (
-              <>
-                {money(health.safeToSpendPerDay)}/day for the {health.daysLeft} day
-                {health.daysLeft === 1 ? '' : 's'} left ·{' '}
-                {money(health.remaining)} of {money(health.budget)} remaining
-              </>
-            )}
-          </p>
+      {health.spentToday > 0 && !health.exhausted ? (
+        <p className="mt-1 text-xs">
+          {money(health.spentToday)} already spent today · {money(health.avgDailySpend)}/day
+          average so far
+        </p>
+      ) : null}
 
-          {health.spentToday > 0 && !health.exhausted ? (
-            <p className="mt-1 text-xs text-on-surface-variant">
-              {money(health.spentToday)} already spent today · {money(health.avgDailySpend)}/day
-              average so far
-            </p>
-          ) : null}
-
-          {/* Said in words, because the ring and the badge can legitimately disagree and
-              a user should not have to work out why. */}
-          {!health.exhausted && health.safetyScore >= 60 && (health.status === 'tight' || health.status === 'danger') ? (
-            <p className="mt-2 text-xs text-on-surface-variant">
-              Most of your month is still intact — today was just a heavy day.
-            </p>
-          ) : null}
+      <div className="mt-5">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="nb-label mb-0">Month still intact</span>
+          <span className="font-display text-lg leading-none">{health.safetyScore}%</span>
+        </div>
+        <div className="mt-2">
+          <ScoreMeter score={health.safetyScore} />
         </div>
       </div>
 
+      {/* Said in words, because the meter and the tag can legitimately disagree and a
+          user should not have to work out why. */}
+      {!health.exhausted &&
+      health.safetyScore >= 60 &&
+      (health.status === 'tight' || health.status === 'danger') ? (
+        <p className="mt-3 text-xs">
+          Most of your month is still intact — today was just a heavy day.
+        </p>
+      ) : null}
+
       {/* A number a user cannot interrogate is a number they will not trust — and it
           makes the maths reviewable in a demo without opening the source. */}
-      <div className="mt-4 border-t border-outline-variant/30 pt-3">
+      <div className="mt-5 border-t-[length:var(--border-width)] border-ink pt-3">
         <button
           type="button"
           onClick={() => setShowWhy((v) => !v)}
           aria-expanded={showWhy}
-          className="text-xs font-semibold text-on-surface-variant hover:text-on-surface"
+          className="text-xs font-bold uppercase tracking-widest underline underline-offset-4"
         >
           {showWhy ? 'Hide the maths' : 'Why am I seeing this?'}
         </button>
         {showWhy ? (
-          <dl className="mt-3 space-y-1.5 text-xs text-on-surface-variant">
+          <dl className="mt-3 space-y-1.5 text-xs">
             <div>
-              <dt className="inline font-semibold text-on-surface">Formula: </dt>
+              <dt className="inline font-bold">Formula: </dt>
               <dd className="inline">{health.explain.formula}</dd>
             </div>
             <div>
-              <dt className="inline font-semibold text-on-surface">This month: </dt>
+              <dt className="inline font-bold">This month: </dt>
               <dd className="inline font-mono">{health.explain.calculation}</dd>
             </div>
             <div>
-              <dt className="inline font-semibold text-on-surface">Basis: </dt>
+              <dt className="inline font-bold">Basis: </dt>
               <dd className="inline">{health.explain.basisLabel}</dd>
             </div>
             {health.projectedMonthEndBalance != null ? (
               <div>
-                <dt className="inline font-semibold text-on-surface">At this pace: </dt>
+                <dt className="inline font-bold">At this pace: </dt>
                 <dd className="inline">
                   {health.projectedMonthEndBalance >= 0
                     ? `${money(health.projectedMonthEndBalance)} left at month end`

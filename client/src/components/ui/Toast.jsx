@@ -28,18 +28,18 @@ export function ToastProvider({ children }) {
             key={t.id}
             className={`glass-card px-4 py-3 rounded-2xl flex items-center gap-3 shadow-2xl pointer-events-auto animate-[slideIn_0.3s_ease] ${
               t.type === 'success'
-                ? 'border-l-4 border-emerald-500'
+                ? 'border-l-[6px] border-l-acc-teal'
                 : t.type === 'error'
-                  ? 'border-l-4 border-red-500'
+                  ? 'border-l-[6px] border-l-acc-coral'
                   : t.type === 'warning'
-                    ? 'border-l-4 border-amber-500'
-                    : 'border-l-4 border-indigo-500'
+                    ? 'border-l-[6px] border-l-acc-yellow'
+                    : 'border-l-[6px] border-l-ink'
             }`}
           >
             <span className="text-xl">
               {t.type === 'success' ? '✅' : t.type === 'error' ? '❌' : t.type === 'warning' ? '⚠️' : 'ℹ️'}
             </span>
-            <p className="text-sm text-white font-medium">{t.message}</p>
+            <p className="text-sm text-ink font-medium">{t.message}</p>
           </div>
         ))}
       </div>
