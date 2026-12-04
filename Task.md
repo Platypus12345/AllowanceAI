@@ -4,11 +4,16 @@ This is your checklist. Claude keeps it updated; it holds **only** the steps tha
 your hands (dashboards, secrets, browser clicks). Everything Claude can do itself goes in
 [Tracker.md](Tracker.md) instead.
 
-Last updated: 2026-12-04 — **steps 1-7 done**, and **assistant step A done** (I applied
-and verified the Supabase migration myself). Left for you: the Google login click in step
-8, and assistant steps B-F (Render env vars + one deploy).
+Last updated: 2026-12-04 — **steps 1-7 done**, and **step A done** (I applied and
+verified the Supabase migration myself).
 
-Also outstanding: **rotate the Supabase database password** — see the warning in step A.
+> 🔴 **Start with step B.** The live API is running pre-Phase-3 code, which is why the
+> yellow safe-to-spend block is missing from your dashboard. It needs no new secrets —
+> just turn Auto-Deploy on and deploy once.
+
+Then: the Google login click in step 8, and steps C-G (Render env vars for the assistant).
+
+Password rotation: you said on 2026-12-04 to leave it. Noted, not doing it.
 
 Suites now: **server 65 pass / 0 fail**, **ai-service 76 pass / 0 fail**.
 Phases 3 and 4 are delivered — safe-to-spend on the dashboard, and the RAG assistant.
@@ -260,13 +265,47 @@ server is new enough to accept it — on 0.7 that statement would have errored a
 **This migration only added a column and three indexes.** Nothing dropped or renamed, so no
 data-loss risk and no sign-off needed under Rules.md.
 
-> ⚠️ **Rotate the database password.** It was pasted into chat on 2026-12-04, which
-> Rules.md and step 2 of this file both warn against. Supabase → Connect → **Reset database
-> password**, then update `DATABASE_URL` on **both** Render services with the new one. Do
-> this before the project is shown or shared.
+> **On the database password.** It was pasted into chat on 2026-12-04, which Rules.md and
+> step 2 of this file both warn against. Aditya decided the same day not to rotate it,
+> since the conversation is not being shared. Recorded here so the decision is visible
+> rather than forgotten: if that ever changes, Supabase → Connect → **Reset database
+> password**, then update `DATABASE_URL` on **both** Render services.
 
 
-### [ ] B. Generate one secret
+### [ ] B. Redeploy `allowanceai-api` — **IT IS RUNNING OLD CODE**
+
+I probed the live API on 2026-12-04 and `GET /api/dashboard/summary` came back
+**without a `health` key**:
+
+```
+['budgets', 'cached', 'generatedAt', 'goals', 'month', 'recentTransactions', 'spend', 'totals']
+```
+
+`health` is what carries safe-to-spend and the safety score. The client is working
+correctly — the card renders nothing rather than crashing on a missing key — but that
+is why **the big yellow block is missing from your dashboard**.
+
+Confirmed it is staleness and not a bug: `PUT /api/auth/me/allowance` answers 401 (it
+exists), and that route was added in the deployment commit, while `computeSpendingHealth`
+arrived later in `775584a`. The live service sits between the two. **So Auto-Deploy is
+off on the API as well, not only on the AI service.**
+
+Render → `allowanceai-api` → **Settings → Build & Deploy → Auto-Deploy = On**, branch
+`main`. Then **Manual Deploy → Deploy latest commit**.
+
+Check it took — this needs no login:
+
+```powershell
+curl.exe -s https://allowanceai-api.onrender.com/api/health
+```
+
+Then sign in on the site: the yellow **Safe to spend today** block should appear. If you
+have not set an allowance it asks for one instead, which is also correct.
+
+> Do this one **even if you skip everything else**. It is what restores Phase 3 to the
+> live site, and it needs no new secrets.
+
+### [ ] C. Generate one secret
 
 ```powershell
 python -c "import secrets; print(secrets.token_urlsafe(32))"
@@ -275,7 +314,7 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
 Copy it. It goes in **two** places and **must be byte-identical in both**, or the assistant
 returns 401 forever.
 
-### [ ] C. Put it on both Render services
+### [ ] D. Put it on both Render services
 
 | Service | Variable | Value |
 |---|---|---|
@@ -294,7 +333,7 @@ returns 401 forever.
 >
 > `allowanceai-ai` does **not** need `DIRECT_URL`: it never runs migrations.
 
-### [ ] D. Check Auto-Deploy is on for `allowanceai-ai` too
+### [ ] E. Check Auto-Deploy is on for `allowanceai-ai` too
 
 Step 4 above turned Auto-Deploy on for `allowanceai-api`. **The AI service is a separate
 Render service with its own setting.** As of 2026-11-25 the deployed `allowanceai-ai` was
@@ -308,7 +347,7 @@ Render → `allowanceai-ai` → **Settings → Build & Deploy → Auto-Deploy** 
 > Its build installs onnxruntime and downloads a 65 MB model, so the first deploy is
 > noticeably slower than the API's. That is expected.
 
-### [ ] E. Check it
+### [ ] F. Check it
 
 ```powershell
 curl.exe -s https://allowanceai-ai.onrender.com/assistant/health
@@ -323,7 +362,7 @@ curl.exe -s https://allowanceai-ai.onrender.com/assistant/health
 Then on the site: open the dashboard and ask *"How much have I spent this month?"* The
 answer shows the transactions it used, each tagged with how it was found.
 
-### [ ] F. First question will be slow — that is expected
+### [ ] G. First question will be slow — that is expected
 
 The embedding model is ~65 MB and loads on first use, and Render free instances sleep. The
 first question after a quiet spell can take 30-60s or time out once. **Ask one throwaway
