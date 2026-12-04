@@ -8,6 +8,7 @@ configured at all, which must fail closed rather than open.
 
 from __future__ import annotations
 
+import json
 import uuid
 from decimal import Decimal
 
@@ -134,6 +135,45 @@ def test_health_reports_missing_internal_auth_rather_than_pretending(unconfigure
     assert body["internal_auth"] == "NOT CONFIGURED"
     # Retrieval genuinely does still work, so it must not be reported as broken.
     assert body["retrieval"] == "available"
+
+
+def test_health_actually_connects_to_the_database(client, monkeypatch):
+    """`retrieval` was a hardcoded "available" string, so health reported a healthy
+    service while every question 502'd on an unreachable database — the one dependency
+    it never checked. Observed in production on 2026-12-04.
+
+    Negative control: revert `db_check` to `return True, "available"` and this test
+    fails, because the broken DSN below would still be reported as available.
+    """
+    from rag import api
+
+    monkeypatch.setattr(api, "db_check", lambda: (False, "OperationalError: connection refused"))
+
+    body = client.get("/assistant/health").json()
+    assert body["status"] == "degraded", "an unreachable database is not a healthy service"
+    assert "connection refused" in body["retrieval"]
+
+
+def test_health_names_the_database_it_is_pointed_at_without_leaking_the_password(client):
+    """The single most useful fact when a deploy is pointed at the wrong database — and
+    it must never be the credentials."""
+    body = client.get("/assistant/health").json()
+    target = body["database"]
+    assert ":" in target, target
+    assert "@" not in target and "password" not in target.lower()
+    # The local/CI DSN password must not appear anywhere in the payload.
+    assert "allowance_dev_secret" not in json.dumps(body)
+
+
+def test_health_says_whether_database_url_was_actually_set(client, monkeypatch):
+    """Unset DATABASE_URL silently falls back to the local docker DSN, which in a hosted
+    service is a connection to nothing. Reported plainly rather than left to be inferred
+    from a refused connection to 127.0.0.1 on a remote host."""
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    assert client.get("/assistant/health").json()["database_url_set"] is False
+
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@example.invalid:5432/db")
+    assert client.get("/assistant/health").json()["database_url_set"] is True
 
 
 # ── validation ───────────────────────────────────────────────────────────────────────────

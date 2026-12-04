@@ -45,6 +45,46 @@ def transaction() -> Iterator:
                 yield cur
 
 
+def describe_target() -> str:
+    """host:port/dbname of the configured DSN, with no credentials in it.
+
+    Safe to return from an unauthenticated health endpoint, and the single most
+    useful thing to see when a deploy is pointed at the wrong database.
+    """
+    from urllib.parse import urlparse
+
+    try:
+        u = urlparse(load_settings().database_url)
+        return f"{u.hostname or '?'}:{u.port or 5432}{u.path or ''}"
+    except Exception:
+        return "unparseable DSN"
+
+
+def check() -> tuple[bool, str]:
+    """Can we actually reach the database, and is the schema the one we expect?
+
+    `SELECT 1` alone is not enough: the service can reach a database and still be
+    useless if the hybrid-search migration never ran there. So this also asserts the
+    generated column retrieval depends on, which is exactly the failure that would
+    otherwise surface as an opaque 500 on the first question asked.
+    """
+    try:
+        with transaction() as cur:
+            cur.execute(
+                """
+                SELECT EXISTS (
+                  SELECT 1 FROM information_schema.columns
+                  WHERE table_name = 'documents' AND column_name = 'chunk_tsv'
+                ) AS ok
+                """
+            )
+            if not cur.fetchone()["ok"]:
+                return False, "connected, but documents.chunk_tsv is missing — run prisma migrate deploy"
+        return True, "available"
+    except Exception as exc:  # noqa: BLE001 - the reason is the whole point here
+        return False, f"{type(exc).__name__}: {exc}"
+
+
 def close_pool() -> None:
     global _pool
     if _pool is not None:

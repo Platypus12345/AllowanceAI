@@ -25,6 +25,7 @@ from secrets import compare_digest
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field
 
+from .db import check as db_check, describe_target
 from .embeddings import warm
 from .graph import ask
 from .indexer import count_documents, index_transaction, reindex_user
@@ -83,9 +84,22 @@ async def assistant_health():
     working and only generation broken. A single boolean would hide that.
     """
     settings = load_settings()
+
+    # Retrieval used to be the hardcoded string "available", which made this endpoint
+    # worse than useless: it reported a healthy service while every question 502'd,
+    # because the one dependency it never checked was the database. It now actually
+    # connects.
+    db_ok, db_detail = db_check()
+
     return {
-        "status": "ok",
-        "retrieval": "available",
+        "status": "ok" if db_ok else "degraded",
+        "retrieval": db_detail,
+        "database": describe_target(),
+        # No DATABASE_URL in the environment means settings falls back to the local
+        # docker DSN, which in production is a connection to nothing. Say so plainly
+        # rather than leaving someone to infer it from a refused connection to
+        # 127.0.0.1 in a hosted service.
+        "database_url_set": bool(os.getenv("DATABASE_URL")),
         "generation": "available" if settings.llm_configured else "no LLM key configured",
         "internal_auth": "configured" if os.getenv("INTERNAL_API_TOKEN") else "NOT CONFIGURED",
         "model": settings.llm_model if settings.llm_configured else None,
