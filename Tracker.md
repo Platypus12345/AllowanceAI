@@ -48,6 +48,33 @@ _(empty)_
 
 ## Done
 
+### UI direction — neo-brutalism DELIVERED 2026-12-04. Client lint + build clean.
+
+- **docs/Design.md rewritten** (`010837e`). Replaced the Flux light theme with
+  neo-brutalism on a Notion information architecture. Three semantic accents with
+  computed contrast ratios, border/shadow/type as explicit tokens, Archivo Black +
+  DM Sans + JetBrains Mono. Reverses the old donut-chart-first rule: tables are the
+  default and a chart has to earn its place.
+- **Implemented across every routed screen** (`2b6ac5b`). Login, dashboard,
+  assistant, add-spend, v1 holding page; plus HelpPage, SMSSyncPage,
+  ResetPasswordPage, Toast and the PWA banner converted off dark-only utilities.
+- The previous theme was dark-navy glassmorphism — matching *neither* the old
+  Design.md nor the new one. Every ambient blur-blob and glow is removed;
+  `AmbientBackground` renders null.
+- **Verified by rendering the built app in headless Chromium**, not by reading the
+  diff. That found two defects the markup did not show:
+  - the budget meter filled entirely coral once over budget (126% read as a solid
+    red bar, hiding that most of the budget was spent legitimately);
+  - the Amount column fell off a 390px viewport — the column people open the screen
+    for.
+  Both fixed and re-rendered to confirm.
+- Accessibility: all three accents fail contrast against white and pass against ink,
+  so accent fills always take ink text; structure is carried by `border` and never
+  `box-shadow` alone, since forced-colors mode drops shadows.
+- **Not restyled, deliberately:** the unrouted v1 screens (Jars, Wishlist, Wrapped,
+  Request-money, AI-personality). They are dead code kept as the porting reference
+  and are tree-shaken out of the bundle. They get the new look when they are ported.
+
 ### Phase 4 — RAG assistant DELIVERED 2026-11-25. ai-service 76 pytest, server 65 tests, 0 fail.
 
 - [x] **Hybrid retrieval (P1).** `rag/retrieval.py` — dense cosine over `documents.embedding`

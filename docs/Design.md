@@ -259,9 +259,24 @@ what accessibility guidance asks for anyway. Two places it can still go wrong:
 
 ---
 
-> **Scope note (2026-11-26).** This is a direction change recorded in docs only; no
-> frontend was restyled in the same commit. Note that it lands *after* Phase 3 —
-> `client/` already contains built v2 screens (dashboard, safe-to-spend, assistant
-> panel) on the previous light-theme direction. So applying this is a **re-skin of
-> existing screens**, not greenfield work, and it needs its own tracked task rather
-> than being folded into a feature commit.
+> **Status (2026-12-04).** Recorded as docs-only on 2026-11-26, then **implemented**
+> across every routed screen in its own commit: login, dashboard, assistant,
+> add-spend, and the v1 holding page. It landed *after* Phase 3, so it was a re-skin
+> of existing screens rather than greenfield work.
+>
+> Two corrections this document owes to that build, both found by rendering the real
+> app in headless Chromium rather than by reading the markup:
+>
+> 1. §4 said progress "continues in `--acc-coral`" past 100%, which the first
+>    implementation read as *the whole bar turns coral*. A budget at 126% then threw
+>    away the fact that most of it was spent legitimately. The bar **rescales** so the
+>    whole spend fits and the first 100% stays teal; only the overflow is coral.
+> 2. §5 capped the column at 720px but said nothing about a table inside it. Three
+>    columns do not fit 390px, and the column that fell off was Amount — the one
+>    people open the screen for. **Below `sm`, a table drops its least important
+>    column into another cell rather than scrolling horizontally.**
+>
+> What the code added beyond this document: legacy colour tokens (`--color-surface`,
+> `--color-on-surface`, …) are **remapped, not removed**, because unported screens
+> still reference them and a stale `bg-surface` would paint near-black text on a
+> near-black panel now that the app is light.
