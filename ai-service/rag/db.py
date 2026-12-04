@@ -7,13 +7,14 @@ some of them through Prisma.
 
 from __future__ import annotations
 
+import os
 from contextlib import contextmanager
 from typing import Iterator
 
 from psycopg_pool import ConnectionPool
 from psycopg.rows import dict_row
 
-from .settings import load_settings
+from .settings import is_transaction_pooler, load_settings
 
 _pool: ConnectionPool | None = None
 
@@ -22,10 +23,20 @@ def get_pool() -> ConnectionPool:
     global _pool
     if _pool is None:
         dsn = load_settings().database_url
+        kwargs = {"row_factory": dict_row}
+
+        # Behind PgBouncer's transaction pooling, psycopg's automatic server-side
+        # prepared statements break: it prepares on one server connection and a later
+        # execute can land on another that never saw the PREPARE. The symptom is an
+        # intermittent `prepared statement "_pg3_0" does not exist` — intermittent
+        # enough to pass a smoke test and fail during a demo. None disables them.
+        if is_transaction_pooler(os.getenv("DATABASE_URL") or ""):
+            kwargs["prepare_threshold"] = None
+
         # min_size=0 so importing this module never opens a socket — tests and `--help`
         # must not require a database. open=False + open() keeps psycopg 3.2 from warning
         # about implicit pool opening.
-        _pool = ConnectionPool(dsn, min_size=0, max_size=4, kwargs={"row_factory": dict_row}, open=False)
+        _pool = ConnectionPool(dsn, min_size=0, max_size=4, kwargs=kwargs, open=False)
         _pool.open()
     return _pool
 

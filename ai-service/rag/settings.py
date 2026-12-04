@@ -26,6 +26,55 @@ EMBEDDING_DIMS = 384
 RRF_K = 60
 
 
+# Query parameters that belong to an ORM rather than to libpq. The project shares one
+# DATABASE_URL between Prisma (Node) and psycopg (Python), and DEPLOYMENT.md tells the
+# operator to use the Supabase transaction-pooler URL, which ends `?pgbouncer=true`.
+# libpq rejects any parameter it does not recognise outright:
+#
+#   ProgrammingError: invalid URI query parameter: "pgbouncer"
+#
+# so psycopg fails before it dials. Stripping them is the difference between one env var
+# that works for both services and a second, near-identical one that drifts.
+_NON_LIBPQ_PARAMS = frozenset({"pgbouncer", "connection_limit", "pool_timeout", "schema"})
+
+
+def normalise_dsn(url: str) -> str:
+    """Drop ORM-only query parameters so libpq will accept the DSN."""
+    from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return url
+    if not parts.query:
+        return url
+
+    kept = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True)
+            if k.lower() not in _NON_LIBPQ_PARAMS]
+    return urlunsplit(parts._replace(query=urlencode(kept)))
+
+
+def is_transaction_pooler(url: str) -> bool:
+    """Whether this DSN goes through PgBouncer in transaction-pooling mode.
+
+    It matters because psycopg automatically starts using server-side prepared
+    statements after a few executions, and under transaction pooling a later execute
+    can land on a different server connection that never saw the PREPARE — surfacing as
+    an intermittent `prepared statement "_pg3_0" does not exist`. Intermittent, so it
+    would pass a smoke test and fail during a demo.
+    """
+    from urllib.parse import parse_qsl, urlsplit
+
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return False
+    if any(k.lower() == "pgbouncer" for k, _ in parse_qsl(parts.query or "")):
+        return True
+    # Supabase: 6543 is the transaction pooler, 5432 the session pooler.
+    return parts.port == 6543
+
+
 @dataclass(frozen=True)
 class Settings:
     database_url: str
@@ -46,7 +95,7 @@ class Settings:
 
 def load_settings() -> Settings:
     return Settings(
-        database_url=os.getenv("DATABASE_URL") or LOCAL_COMPOSE_DSN,
+        database_url=normalise_dsn(os.getenv("DATABASE_URL") or LOCAL_COMPOSE_DSN),
         # OPENROUTER_API_KEY first: it is the swappable-provider path from P6, and an
         # OpenRouter key is what this project actually has configured.
         llm_api_key=os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENAI_API_KEY") or None,
