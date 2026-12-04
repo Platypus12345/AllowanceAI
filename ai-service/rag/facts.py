@@ -139,6 +139,12 @@ def load_facts(user_id: str, now: datetime | None = None) -> dict:
             "today": round(_f(head["today_spend"]), 2),
             "transactions": int(head["month_count"]),
         },
+        # Days remaining INCLUDING today, matching server/services/spendingHealth.js so
+        # the assistant and the dashboard cannot disagree about the divisor. Without it
+        # the model cannot answer "plan the rest of my month" with anything but prose:
+        # every per-day figure needs a denominator, and inventing one is exactly the
+        # failure the grounding check exists to catch.
+        "days_left": max(1, (head["month_end"].date() - now.date()).days),
         # None rather than 0 when unset, so the prompt can say "not set" instead of the
         # model inferring that this user has no money.
         "allowance": round(allowance, 2) if allowance else None,

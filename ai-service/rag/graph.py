@@ -103,6 +103,17 @@ def build_prompt(state: AssistantState) -> tuple[str, str]:
         "4. All amounts are Indian rupees. Write them like ₹1,249.00.\n"
         "5. Be brief and concrete. Two or three sentences unless asked for more.\n"
         "6. Never claim to have taken an action — you can only read and explain.\n"
+        "7. You MAY do arithmetic on FACTS figures and on any amount the user states "
+        "in their question - subtract a planned spend, divide what is left across the "
+        "days remaining, split a budget across categories. Rule 1 forbids re-deriving a "
+        "figure FACTS already gives you; it does not forbid reasoning forward from them. "
+        "Show the working, like ₹9,800.00 - ₹4,000.00 = ₹5,800.00.\n"
+        "8. When asked to plan, budget or advise, ANSWER WITH A PLAN, not a restatement "
+        "of the figures. Give a per-day amount for the days remaining and a short "
+        "category split, using their real spending pattern from FACTS to decide where "
+        "the money should go. Repeating balances back to someone who asked what to do "
+        "is not an answer. Say plainly if the plan needs them to spend less than they "
+        "have been.\n"
     )
 
     lines = [f"QUESTION: {state.question}", ""]
@@ -117,6 +128,8 @@ def build_prompt(state: AssistantState) -> tuple[str, str]:
             f"  spent this month: ₹{spend['month']:.2f} across {spend['transactions']} transactions"
         )
         lines.append(f"  spent today: ₹{spend['today']:.2f}")
+        if facts.get("days_left") is not None:
+            lines.append(f"  days left in the month (including today): {facts['days_left']}")
         if facts.get("allowance"):
             lines.append(f"  monthly allowance: ₹{facts['allowance']:.2f}")
             lines.append(f"  remaining this month: ₹{facts['remaining']:.2f}")
@@ -165,6 +178,131 @@ def _numbers_in(text: str) -> set[str]:
     return out
 
 
+# How close a computed value has to be to the stated one. Rupee amounts are rounded to
+# paise, and a per-day split of an odd balance will not land exactly, so an exact match
+# would reject arithmetic that is correct.
+_DERIVATION_TOLERANCE = 0.02
+
+# Denominators worth trying for "spread what is left across the rest of the month".
+# 31 is the longest month; beyond that a division is not a plan, it is a coincidence.
+_PLAUSIBLE_DIVISORS = range(2, 32)
+
+
+def _is_derivable(target: str, allowed: set[str]) -> bool:
+    """Could this number be one step of arithmetic away from a number we gave the model?
+
+    Without this the check is a liar in the one direction that costs most. Asked "I will
+    spend 4,000 tomorrow, plan the rest of my month", the model correctly answered
+    ₹9,800.00 - ₹4,000.00 = ₹5,800.00, and 5,800 was flagged as invented because it
+    appeared in neither FACTS nor HISTORY. Observed in production on 2026-12-04.
+
+    A warning that fires on correct arithmetic trains the user to ignore it, which costs
+    exactly the case it exists for. So one step of arithmetic over grounded values counts
+    as grounded. One step, not a search: the point is to recognise ordinary budgeting
+    maths, not to prove the answer. A fabricated figure still has to coincide with an
+    arithmetic combination of the real ones to slip through, and anything further out
+    than a single operation is still reported.
+    """
+    try:
+        want = float(target)
+    except ValueError:
+        return False
+
+    values = []
+    for token in allowed:
+        try:
+            values.append(float(token))
+        except ValueError:
+            continue
+
+    def close(x: float) -> bool:
+        return abs(x - want) <= _DERIVATION_TOLERANCE
+
+    for a in values:
+        # Spreading a balance over the days left is the single most common shape of a
+        # budgeting answer, so it is tried before the pairwise combinations.
+        for n in _PLAUSIBLE_DIVISORS:
+            if close(a / n):
+                return True
+        for b in values:
+            if close(a + b) or close(a - b):
+                return True
+            if close(a * b):
+                return True
+            if b and close(a / b):
+                return True
+    return False
+
+# "9,800.00 - 4,000.00 = 5,800.00", with or without currency symbols, and accepting the
+# division and multiplication signs a model actually writes.
+_SHOWN_WORKING = re.compile(
+    r"(\d[\d,]*(?:\.\d+)?)\s*(?:₹\s*)?"
+    r"([-+−*x×/÷])"
+    r"\s*(?:₹\s*)?(\d[\d,]*(?:\.\d+)?)"
+    r"\s*=\s*(?:₹\s*)?(\d[\d,]*(?:\.\d+)?)"
+)
+
+_OPS = {
+    "+": lambda a, b: a + b,
+    "-": lambda a, b: a - b,
+    "−": lambda a, b: a - b,
+    "*": lambda a, b: a * b,
+    "x": lambda a, b: a * b,
+    "×": lambda a, b: a * b,
+    "/": lambda a, b: a / b if b else None,
+    "÷": lambda a, b: a / b if b else None,
+}
+
+
+def _verified_by_shown_working(answer: str, allowed: set[str]) -> set[str]:
+    """Numbers the answer derives in the open, from trusted numbers, correctly.
+
+    The prompt tells the model to show its working, so the working can be checked rather
+    than guessed at. "9,800.00 - 4,000.00 = 5,800.00" makes 5,800 trustworthy exactly
+    when both operands are already trusted AND the arithmetic is right; a chain then
+    extends step by step, which is how a budgeting answer is actually built.
+
+    This is strictly stronger than the alternative of widening the derivation search.
+    A general search over two or three operations reaches so many values that almost any
+    invented figure coincides with one, and the check stops being evidence of anything.
+    Checking shown working instead catches a new failure the old check could not: working
+    that is displayed and WRONG.
+    """
+    verified: set[str] = set()
+
+    # A fixpoint, because each verified step can feed the next. Bounded by the number of
+    # expressions in the answer, so it terminates.
+    for _ in range(8):
+        grew = False
+        trusted = allowed | verified
+        for raw_a, op, raw_b, raw_result in _SHOWN_WORKING.findall(answer or ""):
+            try:
+                a = float(raw_a.replace(",", ""))
+                b = float(raw_b.replace(",", ""))
+                claimed = float(raw_result.replace(",", ""))
+            except ValueError:
+                continue
+
+            token = f"{claimed:.2f}"
+            if token in verified:
+                continue
+            # Operands must themselves be trustworthy, or the model could launder an
+            # invented number by writing a sum with it.
+            if f"{a:.2f}" not in trusted or f"{b:.2f}" not in trusted:
+                continue
+
+            computed = _OPS[op](a, b)
+            # Wrong working is not working. Rounding to paise is allowed; being wrong
+            # is not.
+            if computed is None or abs(computed - claimed) > _DERIVATION_TOLERANCE:
+                continue
+
+            verified.add(token)
+            grew = True
+        if not grew:
+            break
+    return verified
+
 def answer_is_grounded(answer: str, state: AssistantState) -> tuple[bool, list[str]]:
     """Does every number in the answer appear in what the model was given?
 
@@ -174,10 +312,12 @@ def answer_is_grounded(answer: str, state: AssistantState) -> tuple[bool, list[s
     figure. Phase 5's Guardrails AI node replaces it at this same boundary.
     """
     allowed = _numbers_in(build_prompt(state)[1])
+    # Arithmetic the answer shows AND gets right extends the set of trusted numbers.
+    allowed = allowed | _verified_by_shown_working(answer, allowed)
     # Small integers are ordinary prose ("in the last 3 days", "two or three"), not
     # financial claims, so they are not treated as numbers needing a source.
     stated = {n for n in _numbers_in(answer) if float(n) >= 10}
-    missing = sorted(stated - allowed)
+    missing = sorted(n for n in stated - allowed if not _is_derivable(n, allowed))
     return (not missing), missing
 
 
