@@ -245,6 +245,42 @@ what accessibility guidance asks for anyway. Two places it can still go wrong:
   literal label. Flagged duplicates are coral *and* say `DUPLICATE — NOT COUNTED`.
   Calendar intensity uses four discrete steps rather than a ramp, so the steps are
   distinguishable as steps.
+
+### The calendar heatmap scale — and the one place ink loses
+
+Built 2026-12-06. The heatmap is a **sequential** encoding (one hue, light to dark,
+by magnitude), not a categorical one, plus coral held back as a **reserved status**
+for "more than double your daily pace" — never as a fourth magnitude step.
+
+| Step | Fill | Means | Text | Ratio |
+|---|---|---|---|---|
+| `--heat-none` | `#F4F1E8` (paper) | nothing spent | ink | 17.2:1 ✅ |
+| `--heat-within` | `#FFD95A` | at or under the daily pace | ink | 14.2:1 ✅ |
+| `--heat-over` | `#8F6400` | over the daily pace | **paper** | 4.66:1 ✅ |
+| `--heat-far` | `#FF5C5C` (coral) | more than double the pace | ink | 6.4:1 ✅ |
+
+Two things here were decided by measurement, not taste:
+
+- **Why three spend steps and not five.** A yellow hue runs out of room. `#FFD95A`
+  against `#E0A800` measures **ΔE 13.4 for normal vision**, under the 15 floor — a
+  five-step yellow ramp would be drawing distinctions nobody can see, colour-blind or
+  not. At three steps the worst adjacent pair is **ΔE 15.0 normal / 10.0 protan**,
+  which passes. The scale is as fine as the eye allows and no finer.
+- **`--heat-over` carries paper text, not ink.** This is the single documented
+  exception to "text on accent fills is always `--ink`". Ink reaches only **3.69:1**
+  on `#8F6400` and fails; paper reaches 4.66:1 and passes. The rule exists to
+  guarantee legibility, and here legibility is what breaks it. Anywhere else, ink.
+
+The fills sit under 3:1 against the page, which obliges **visible labels and a table
+view** — so every cell renders its day number *and* its amount, today is marked by
+border weight rather than hue, and the block has a "Show as a table" toggle. That
+relief is a requirement of using these fills at all, not a nice extra.
+
+When the user has set neither an allowance nor a monthly budget the server returns
+`baseline.descriptive`, and the legend stops claiming to judge pace — the steps then
+describe magnitude against the user's own busiest day. There is no pace to be over
+until someone says what there is to spend, and inventing one is exactly what the
+safe-to-spend card refuses to do.
 - **Borders carry state, so they must survive forced-colors mode.** Use
   `border` and `outline` for structure, never `box-shadow` alone — Windows
   high-contrast mode drops shadows and the blocks would merge into the page.

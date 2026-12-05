@@ -18,6 +18,7 @@ import AddTransactionForm from '../components/AddTransactionForm';
 import BudgetForm from '../components/BudgetForm';
 import GoalForm from '../components/GoalForm';
 import SpendingHealthCard from '../components/SpendingHealthCard';
+import SpendCalendar from '../components/SpendCalendar';
 import AssistantPanel from '../components/AssistantPanel';
 import useLiveUpdates from '../hooks/useLiveUpdates';
 
@@ -246,6 +247,16 @@ export default function DashboardV2Page() {
           ) : (
             <Stat label="Left of budget" value="—" hint="No budget set yet" />
           )}
+        </section>
+
+        <section>
+          <BlockHeading note="One cell per day. Click a day for what went where.">
+            The month at a glance
+          </BlockHeading>
+          {/* Fetches its own month, so navigating to October does not refetch the whole
+              dashboard. `summary.generatedAt` changes on every dashboard load, which is
+              what makes a spend recorded in another tab show up in the grid too. */}
+          <SpendCalendar refreshToken={summary?.generatedAt} />
         </section>
 
         {/* Renders nothing when the server reports no INTERNAL_API_TOKEN — a question box

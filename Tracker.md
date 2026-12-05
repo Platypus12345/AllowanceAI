@@ -48,6 +48,25 @@ _(empty)_
 
 ## Done
 
+### Calendar heatmap + allowance editing DELIVERED 2026-12-06. 84 server tests green.
+
+- **`GET /api/dashboard/calendar`** (`server/services/calendarService.js`) — per-day
+  spend for one month, same spend convention and duplicate exclusion as the summary,
+  bucketed in UTC so the grid and the month total cannot disagree. Deliberately
+  uncached: the calendar is what a user looks at straight after recording a spend.
+  9 persistence tests, each with its negative control.
+- **`SpendCalendar.jsx`** — the month grid, a day-detail panel, a legend and a table
+  view. Sequential yellow ramp with coral reserved as a status; scale measured, not
+  eyeballed, and written up in Design.md §6.
+- **Allowance can now be changed.** It could only ever be *set*, and only while no
+  basis existed at all — so a typo'd figure was permanent from the browser. The set
+  and change paths are one component, so their validation cannot drift.
+- **Bug found by rendering, not reading:** `spend.today` counted every row dated from
+  this morning to *month end*, so one future-dated transaction drove safe-to-spend to
+  zero with an unearned "slow down". Invisible from the web form (it sends no date),
+  but the SMS path takes its timestamp from the phone. Fixed, with a regression test
+  confirmed to fail against the old window.
+
 ### UI direction — neo-brutalism DELIVERED 2026-12-04. Client lint + build clean.
 
 - **docs/Design.md rewritten** (`010837e`). Replaced the Flux light theme with

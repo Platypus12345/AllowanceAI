@@ -1,6 +1,7 @@
 const express = require('express');
 const verifyJWT = require('../middleware/verifyJWT');
 const { buildSummary, cacheKey } = require('../services/dashboardService');
+const { buildCalendar, resolveMonthYear } = require('../services/calendarService');
 const { cacheGet, cacheSet } = require('../config/redis');
 
 const router = express.Router();
@@ -33,6 +34,26 @@ router.get('/summary', async (req, res) => {
   } catch (error) {
     console.error('Dashboard summary failed:', error);
     res.status(500).json({ error: 'Failed to build dashboard summary' });
+  }
+});
+
+// Per-day spend for one month — the heatmap grid.
+//
+// Deliberately NOT cached. The summary above can afford 60s of staleness because its
+// figures move slowly, but the calendar is the block a user looks at immediately after
+// recording a spend: a cached grid that does not show the spend they just entered reads
+// as a lost transaction. One indexed query per view is the cheaper mistake.
+router.get('/calendar', async (req, res) => {
+  const when = resolveMonthYear(req.query);
+  if (!when) {
+    return res.status(400).json({ error: 'month must be 1-12 and year must be a 4-digit year' });
+  }
+
+  try {
+    res.json(await buildCalendar(req.userId, when));
+  } catch (error) {
+    console.error('Dashboard calendar failed:', error);
+    res.status(500).json({ error: 'Failed to build calendar' });
   }
 });
 

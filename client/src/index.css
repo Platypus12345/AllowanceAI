@@ -122,6 +122,36 @@
   --shadow-hard-left: calc(-1 * var(--shadow-offset)) var(--shadow-offset) 0 0 #0d0d0d;
 
   --radius-block: 6px; /* 0 reads as unfinished; 6px reads as decided */
+
+  /* ---- Heatmap scale (docs/Design.md §6) -----------------------------------
+     A SEQUENTIAL ramp: one hue, light to dark, by magnitude of spend. Not a
+     rainbow, and the four steps are discrete because the levels come from
+     thresholds — a smooth gradient would overstate their precision.
+
+     Why only three spend steps and not five: in a yellow hue the eye runs out
+     of room. #FFD95A against #E0A800 measures ΔE 13.4 for NORMAL vision, under
+     the 15 floor — a five-step yellow ramp shows distinctions nobody can see.
+     At three steps the worst adjacent pair is ΔE 15.0 normal / 10.0 protan,
+     which passes. Measured, not eyeballed.
+
+     --heat-far is coral: a RESERVED status colour for "more than double your
+     daily pace", never a fourth magnitude step. It always ships with a written
+     label, never colour alone.
+
+     Text colour per step is measured, not assumed. Ink clears 4.5:1 on none
+     (17.2), within (14.2) and far (6.4), but only reaches 3.69 on --heat-over,
+     which therefore carries PAPER text at 4.66:1. That is a deliberate,
+     measured exception to "text on accent fills is always ink" — the rule
+     exists for legibility and here it is what legibility requires. */
+  --heat-none: var(--color-paper);
+  --heat-within: #ffd95a;
+  --heat-over: #8f6400;
+  --heat-far: var(--color-acc-coral);
+
+  --heat-none-on: var(--color-ink);
+  --heat-within-on: var(--color-ink);
+  --heat-over-on: var(--color-paper);
+  --heat-far-on: var(--color-ink);
 }
 
 /* A 5–8px shadow on a 360px screen eats real layout room. */
@@ -653,6 +683,106 @@
 
 /* Thick borders and hard fills are what accessibility guidance asks for anyway.
    The two things that still have to be said out loud: */
+/* ---- Calendar heatmap ------------------------------------------------------
+   A month grid of bordered cells. Structure is carried by the ink border, so the
+   grid survives forced-colors and CVD with the fill removed; the day number and
+   the amount are always rendered, which is the "visible labels" relief the
+   colour-contrast check requires for fills under 3:1 against the surface. */
+@layer components {
+  .nb-cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: var(--border-width-thin);
+  }
+
+  .nb-cal-cell {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 3.25rem;
+    padding: 0.25rem 0.3rem;
+    text-align: left;
+    background: var(--heat-none);
+    color: var(--heat-none-on);
+    border: var(--border-width-thin) solid var(--color-ink);
+    border-radius: 3px;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .nb-cal-cell[data-level='within'] {
+    background: var(--heat-within);
+    color: var(--heat-within-on);
+  }
+
+  .nb-cal-cell[data-level='over'] {
+    background: var(--heat-over);
+    color: var(--heat-over-on);
+  }
+
+  .nb-cal-cell[data-level='far'] {
+    background: var(--heat-far);
+    color: var(--heat-far-on);
+  }
+
+  /* An out-of-month filler keeps the 7-column grid aligned without pretending
+     to be a day: no border, no fill, not focusable. */
+  .nb-cal-cell-blank {
+    background: transparent;
+    border-color: transparent;
+    cursor: default;
+  }
+
+  /* Today is marked by a thicker edge, not by a colour — colour is spoken for. */
+  .nb-cal-cell[data-today='true'] {
+    border-width: var(--border-width-thick);
+  }
+
+  .nb-cal-cell[data-selected='true'] {
+    box-shadow: var(--shadow-hard-sm);
+  }
+
+  .nb-cal-cell:focus-visible {
+    outline: var(--border-width) solid var(--color-acc-teal);
+    outline-offset: 2px;
+    z-index: 1;
+  }
+
+  .nb-cal-daynum {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .nb-cal-amount {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 0.6rem;
+    line-height: 1.1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .nb-cal-dow {
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    text-align: center;
+    color: var(--color-ink-soft);
+  }
+
+  .nb-cal-swatch {
+    display: inline-block;
+    width: 0.7rem;
+    height: 0.7rem;
+    border: var(--border-width-thin) solid var(--color-ink);
+    vertical-align: -0.1em;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -682,5 +812,13 @@
   .nb-tag,
   .nb-table {
     box-shadow: none;
+  }
+
+  /* The heat fills are forced to system colours anyway, which would flatten the
+     four levels into one. The day number and amount are always present, so the
+     grid stays readable; a forced border keeps the cells apart. */
+  .nb-cal-cell {
+    box-shadow: none;
+    border-color: CanvasText;
   }
 }
