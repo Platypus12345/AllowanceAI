@@ -78,9 +78,15 @@ function ScoreMeter({ score }) {
   );
 }
 
-/** Prompt shown when there is no allowance and no monthly budget to divide. */
-function SetAllowance({ onSaved }) {
-  const [value, setValue] = useState('');
+/**
+ * The one place the allowance is written.
+ *
+ * Used both for the first-run prompt (no allowance, no budget — nothing to divide) and
+ * for changing it later. Deliberately one component: a separate "edit" form would be a
+ * second copy of the same validation and the same endpoint, free to drift from this one.
+ */
+function AllowanceForm({ current, onSaved, onCancel, compact = false }) {
+  const [value, setValue] = useState(current != null ? String(current) : '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
 
@@ -95,7 +101,7 @@ function SetAllowance({ onSaved }) {
     setError(null);
     try {
       await api.put('/auth/me/allowance', { allowance: amount });
-      setValue('');
+      if (current == null) setValue('');
       onSaved();
     } catch (err) {
       setError(err.response?.data?.error || 'Could not save that. Try again.');
@@ -104,13 +110,8 @@ function SetAllowance({ onSaved }) {
     }
   };
 
-  return (
-    <div className="nb-block nb-block-focal p-5">
-      <h2 className="text-xl uppercase tracking-tight">How much do you have this month?</h2>
-      <p className="mt-2 text-sm">
-        Tell us your monthly allowance and we will work out what is safe to spend each day.
-        Without it there is nothing to divide, so we would rather ask than guess.
-      </p>
+  const form = (
+    <>
       <form onSubmit={submit} className="mt-4 flex flex-wrap items-start gap-2">
         <label className="sr-only" htmlFor="allowance-input">
           Monthly allowance in rupees
@@ -125,29 +126,49 @@ function SetAllowance({ onSaved }) {
           value={value}
           onChange={(e) => setValue(e.target.value)}
           className="nb-input w-40"
+          autoFocus={compact}
         />
         <button type="submit" disabled={saving} className="nb-btn">
-          {saving ? 'Saving…' : 'Set allowance'}
+          {saving ? 'Saving…' : current == null ? 'Set allowance' : 'Save'}
         </button>
+        {onCancel ? (
+          <button type="button" onClick={onCancel} className="nb-btn">
+            Cancel
+          </button>
+        ) : null}
       </form>
       {error ? (
         <p className="mt-3">
           <span className="nb-tag nb-tag-coral">{error}</span>
         </p>
       ) : null}
+    </>
+  );
+
+  if (compact) return form;
+
+  return (
+    <div className="nb-block nb-block-focal p-5">
+      <h2 className="text-xl uppercase tracking-tight">How much do you have this month?</h2>
+      <p className="mt-2 text-sm">
+        Tell us your monthly allowance and we will work out what is safe to spend each day.
+        Without it there is nothing to divide, so we would rather ask than guess.
+      </p>
+      {form}
     </div>
   );
 }
 
 export default function SpendingHealthCard({ health, onChanged }) {
   const [showWhy, setShowWhy] = useState(false);
+  const [editing, setEditing] = useState(false);
 
   // An API without the health block (an older deploy) renders nothing rather than
   // crashing the whole dashboard on a missing key.
   if (!health) return null;
 
   if (!health.basis) {
-    return <SetAllowance onSaved={onChanged} />;
+    return <AllowanceForm onSaved={onChanged} />;
   }
 
   const statusTag = STATUS_TAG[health.status] ?? '';
@@ -206,14 +227,44 @@ export default function SpendingHealthCard({ health, onChanged }) {
       {/* A number a user cannot interrogate is a number they will not trust — and it
           makes the maths reviewable in a demo without opening the source. */}
       <div className="mt-5 border-t-[length:var(--border-width)] border-ink pt-3">
-        <button
-          type="button"
-          onClick={() => setShowWhy((v) => !v)}
-          aria-expanded={showWhy}
-          className="text-xs font-bold uppercase tracking-widest underline underline-offset-4"
-        >
-          {showWhy ? 'Hide the maths' : 'Why am I seeing this?'}
-        </button>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <button
+            type="button"
+            onClick={() => setShowWhy((v) => !v)}
+            aria-expanded={showWhy}
+            className="text-xs font-bold uppercase tracking-widest underline underline-offset-4"
+          >
+            {showWhy ? 'Hide the maths' : 'Why am I seeing this?'}
+          </button>
+          {/* Before this existed, an allowance could be set once and never corrected:
+              the prompt only appears while there is no basis at all, so a typo'd 1000
+              was permanent from the browser. Offered whichever basis is in play — on
+              `budgets` there is still no allowance, and saying so is the point. */}
+          <button
+            type="button"
+            onClick={() => setEditing((v) => !v)}
+            aria-expanded={editing}
+            className="text-xs font-bold uppercase tracking-widest underline underline-offset-4"
+          >
+            {editing
+              ? 'Never mind'
+              : health.basis === 'allowance'
+                ? 'Change allowance'
+                : 'Set an allowance'}
+          </button>
+        </div>
+
+        {editing ? (
+          <AllowanceForm
+            compact
+            current={health.basis === 'allowance' ? health.budget : null}
+            onSaved={() => {
+              setEditing(false);
+              onChanged();
+            }}
+            onCancel={() => setEditing(false)}
+          />
+        ) : null}
         {showWhy ? (
           <dl className="mt-3 space-y-1.5 text-xs">
             <div>
