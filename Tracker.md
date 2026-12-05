@@ -41,7 +41,30 @@
       proper fix.
 
 ## In Progress
-_(empty)_
+
+### Mobile (Expo) — SMS auto-ingestion, port to v2. Started 2026-12-06.
+
+Option A: port the real app, demo on a physical Android device.
+
+Done so far:
+- **Real authentication.** login.tsx was a mockup — `handleGoogleLogin` navigated to
+  the tabs and nothing stored a token, so every request 401'd and SMS ingestion could
+  never have worked. AuthContext + a gated root layout + a working login screen.
+- **Parser parity.** The phone read the closing BALANCE as the spend on the two
+  commonest Indian SMS formats (₹12,345.67 for a ₹500 debit) while the server stored
+  the right figure. Mobile parser now mirrors the server; a parity test compiles the
+  real mobile TypeScript and runs one corpus through both.
+- **Home screen + SMS top-up on v2.** Were on v1 Mongoose routes backed by a
+  different user record, so phone and web were two separate sets of books.
+- **The app could not bundle at all.** Three unresolvable imports of
+  `@/src/api/axios` / `../api/axios` (the WEB client's module) plus a missing
+  netinfo install. expo-router bundles every file under `app/` via require.context,
+  so one bad import fails the whole app.
+
+Still to do:
+- Expenses / goals / ai / profile tabs still call v1 routes.
+- Not yet run on a physical device — needs an EAS development build, because
+  `react-native-get-sms-android` is a native module Expo Go cannot load.
 
 ## Review
 _(empty)_

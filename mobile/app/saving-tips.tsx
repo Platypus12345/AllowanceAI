@@ -5,7 +5,7 @@ import { BlurView } from 'expo-blur';
 import { useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import { postAiTips } from '@/src/api/budgetClient';
-import api from '@/src/api/axios';
+import * as v2 from '@/src/api/v2Client';
 import { Colors, Fonts } from '@/constants/theme';
 
 export default function SavingTipsScreen() {
@@ -16,9 +16,12 @@ export default function SavingTipsScreen() {
 
   const fetchTips = useCallback(async () => {
     try {
-      const statsRes = await api.get('/api/budget/stats');
-      const stats = statsRes.data;
-      const topCategories = stats.chartData.map((c: any) => c.name);
+      // Was `api.get('/api/budget/stats')` importing '@/src/api/axios' — a module
+      // that exists in the WEB client, not here. expo-router bundles every file under
+      // app/ through require.context, so this one unresolvable import failed the
+      // whole app's bundle, not just this screen.
+      const stats = await v2.fetchV1ShapedStats();
+      const topCategories = stats.chartData.map((c) => c.name);
 
       const res = await postAiTips({
         allowance: stats.totalAllowance,

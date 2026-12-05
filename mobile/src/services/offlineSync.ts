@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
-import api from '../api/axios';
+// '../api/axios' does not exist in this app — it is the WEB client's module. The
+// configured instance here is src/api/http.ts, which also attaches the auth token.
+import { api } from '@/src/api/http';
 
 const QUEUE_KEY = 'offline_request_queue';
 
