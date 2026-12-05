@@ -5,49 +5,64 @@ import {
   ScrollView,
   TouchableOpacity,
   RefreshControl,
-  ActivityIndicator,
   StyleSheet,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { BlurView } from 'expo-blur';
 import { MaterialIcons } from '@expo/vector-icons';
-import { useSMS } from '@/src/context/SMSContext';
 import { formatINR } from '@/src/lib/formatINR';
-import {
-  fetchBudgetStats,
-  fetchExpenses,
-  type ExpenseRow,
-  type BudgetStats,
-} from '@/src/api/budgetClient';
+import * as v2 from '@/src/api/v2Client';
+import type { V1ShapedStats, V2Transaction } from '@/src/api/v2Client';
 import TopAppBar from '@/components/TopAppBar';
 import { Colors, Fonts } from '@/constants/theme';
-import { fetchGamificationStats, fetchMe } from '@/src/api/budgetClient';
+import { useAuth } from '@/src/context/AuthContext';
 import { StatCardSkeleton, ExpenseItemSkeleton } from '@/src/components/ui/Skeleton';
 import { useRouter } from 'expo-router';
 
+
+/** "Today", "Yesterday", or a short date — the list showed "Today" for every row. */
+function formatActivityDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const today = new Date();
+  const sameDay = (a: Date, b: Date) =>
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate();
+  if (sameDay(d, today)) return 'Today';
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  if (sameDay(d, yesterday)) return 'Yesterday';
+  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+}
+
 export default function DashboardScreen() {
   const router = useRouter();
-  const [stats, setStats] = useState<BudgetStats | null>(null);
-  const [expenses, setExpenses] = useState<ExpenseRow[]>([]);
+  const { user } = useAuth();
+  const [stats, setStats] = useState<V1ShapedStats | null>(null);
+  const [expenses, setExpenses] = useState<V2Transaction[]>([]);
   const [loading, setLoading] = useState(true);
-  const [userName, setUserName] = useState('User');
-  const [level, setLevel] = useState(1);
+  const [level] = useState(1);
+  // The v2 user record has no display name — only an email. Using the local part is
+  // honest and stable; inventing "User" for everyone was neither.
+  const userName = user?.email ? user.email.split('@')[0] : 'there';
   const [refreshing, setRefreshing] = useState(false);
   const tabBarHeight = useBottomTabBarHeight();
 
-  const fetchData = useCallback(async () => {
+  // Reads the v2 PostgreSQL API. This used to call /budget/stats and /expenses, which
+  // are v1 Mongoose routes backed by a different user record entirely — so the phone
+  // and the web dashboard were reporting on two separate sets of books.
+  const fetchData = useCallback(async (fresh = false) => {
     try {
-      const [s, e, me, gami] = await Promise.all([
-        fetchBudgetStats(),
-        fetchExpenses(),
-        fetchMe().catch(() => null),
-        fetchGamificationStats().catch(() => ({ level: 1 })),
+      const [s, e] = await Promise.all([
+        v2.fetchV1ShapedStats(fresh),
+        v2.fetchTransactions().catch(() => []),
       ]);
       setStats(s);
-      setExpenses(e);
-      if (me?.name) setUserName(me.name);
-      setLevel(gami?.level ?? 1);
+      // Duplicate-flagged rows are excluded from every v2 total, so showing them in
+      // the list would mean the items on screen do not add up to the figure above them.
+      setExpenses(e.filter((t) => !t.isDuplicateFlag));
     } catch (err) {
       console.error(err);
     } finally {
@@ -62,7 +77,9 @@ export default function DashboardScreen() {
 
   const onRefresh = () => {
     setRefreshing(true);
-    fetchData();
+    // `fresh` bypasses the server's 60s cache: a pull-to-refresh that can return a
+    // cached figure is not a refresh.
+    fetchData(true);
   };
 
   if (loading && !refreshing) {
@@ -110,7 +127,7 @@ export default function DashboardScreen() {
             Hi, {userName.split(' ')[0]} 👋
           </Text>
           <Text style={{ fontSize: 16, fontFamily: Fonts.plus, color: Colors.onSurfaceVariant, marginTop: 4 }}>
-            You've spent <Text style={{ fontFamily: Fonts.spaceBold, color: Colors.error }}>₹{formatINR(stats?.spentAmount || 0)}</Text> today.
+            You&apos;ve spent <Text style={{ fontFamily: Fonts.spaceBold, color: Colors.error }}>₹{formatINR(stats?.spentToday || 0)}</Text> today.
           </Text>
         </View>
 
@@ -204,7 +221,7 @@ export default function DashboardScreen() {
                 </View>
               </View>
               <Text style={styles.challengeText}>
-                Don't spend on <Text style={{ color: Colors.tertiary, fontWeight: 'bold' }}>Snacks</Text> today and earn <Text style={{ color: Colors.secondary, fontWeight: 'bold' }}>50 Exp</Text>!
+                Don&apos;t spend on <Text style={{ color: Colors.tertiary, fontWeight: 'bold' }}>Snacks</Text> today and earn <Text style={{ color: Colors.secondary, fontWeight: 'bold' }}>50 Exp</Text>!
               </Text>
               <View style={styles.progressBar}>
                 <View style={[styles.progressFill, { width: '33%' }]} />
@@ -226,18 +243,33 @@ export default function DashboardScreen() {
                   <Text style={{ color: Colors.onSurfaceVariant, fontFamily: Fonts.plus }}>No expenses yet</Text>
                 </View>
               ) : (
-                expenses.slice(0, 5).map((expense, idx) => (
-                  <View key={expense._id} style={[styles.activityItem, idx === 0 && { borderTopWidth: 0 }]}>
+                expenses.slice(0, 5).map((expense, idx) => {
+                  // v2 convention: a debit is stored POSITIVE and a credit negative.
+                  const isCredit = expense.amount < 0;
+                  return (
+                  <View key={expense.id} style={[styles.activityItem, idx === 0 && { borderTopWidth: 0 }]}>
                      <View style={styles.activityIcon}>
-                       <MaterialIcons name="restaurant" size={24} color={Colors.secondary} />
+                       <MaterialIcons
+                         name={isCredit ? 'south-west' : 'north-east'}
+                         size={22}
+                         color={isCredit ? Colors.secondary : Colors.error}
+                       />
                      </View>
                      <View style={{ flex: 1, marginLeft: 12 }}>
-                       <Text style={styles.activityTitle}>{expense.description || expense.category}</Text>
-                       <Text style={styles.activitySub}>{expense.category} • Today</Text>
+                       <Text style={styles.activityTitle}>
+                         {expense.merchant || expense.categoryName || 'Unnamed'}
+                       </Text>
+                       {/* The date was hardcoded to "Today" for every row. */}
+                       <Text style={styles.activitySub}>
+                         {expense.categoryName || 'Uncategorised'} • {formatActivityDate(expense.occurredAt)}
+                       </Text>
                      </View>
-                     <Text style={styles.activityAmount}>₹{formatINR(expense.amount)}</Text>
+                     <Text style={styles.activityAmount}>
+                       {isCredit ? '+' : '-'}₹{formatINR(Math.abs(expense.amount))}
+                     </Text>
                   </View>
-                ))
+                  );
+                })
               )}
             </BlurView>
           </View>

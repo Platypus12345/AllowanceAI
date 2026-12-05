@@ -10,8 +10,8 @@ import React, {
 import { AppState, Platform, Alert, Linking } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { SMSConfirmSheet } from '@/src/components/SMSConfirmSheet';
-import * as budgetClient from '@/src/api/budgetClient';
 import * as ingestClient from '@/src/api/ingestClient';
+import * as v2 from '@/src/api/v2Client';
 import type { ExpenseCategory } from '@/src/api/budgetClient';
 import type { ParsedBankSms, SmsLogEntry } from '@/src/types/sms';
 import {
@@ -356,9 +356,17 @@ export function SMSProvider({ children }: { children: React.ReactNode }) {
       if (!sheetItem) return;
       const id = sheetItem.smsId;
       try {
-        const stats = await budgetClient.fetchBudgetStats();
-        const nextAllowance = (stats.totalAllowance ?? 0) + Math.abs(sheetItem.amount);
-        await budgetClient.putAllowance(nextAllowance);
+        // Ported off the v1 Mongoose routes (/budget/stats, /budget/allowance), which
+        // read a different user record entirely from the one the v2 dashboard shows —
+        // so a top-up applied here used to be invisible on the web app.
+        //
+        // Read-modify-write is not atomic, and that is a known limit: two credit SMS
+        // confirmed at the same moment would lose one increment. The write is driven
+        // by a person tapping a sheet, one at a time, so the race needs a deliberate
+        // effort to hit. A PATCH that increments server-side is the real fix.
+        const current = await v2.me();
+        const nextAllowance = (current.allowance ?? 0) + Math.abs(sheetItem.amount);
+        await v2.setAllowance(nextAllowance);
         await markProcessed(id);
         const pend = await loadPendingQueue();
         const rest = pend.filter((p) => p.smsId !== id);
