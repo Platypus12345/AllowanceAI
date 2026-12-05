@@ -108,6 +108,37 @@ function longDate(key) {
   });
 }
 
+/**
+ * One message per cause, not one message for all of them.
+ *
+ * "Could not load your calendar" was true of every failure and useful for none: an API
+ * that isn't running, a server too old to have this route, and a crash inside it all
+ * read identically, so the first thing anyone had to do was open devtools. Each of
+ * these has a different fix, so each gets its own sentence.
+ */
+function describeFailure(err) {
+  const status = err.response?.status;
+  const served = err.response?.data;
+
+  // No response at all: the request never reached an API.
+  if (!err.response) {
+    return `Could not reach the API at ${api.defaults.baseURL}. Is the server running?`;
+  }
+  // A 404 here means the API answered but has no /dashboard/calendar route — almost
+  // always a server process started before this endpoint existed. Restarting it fixes
+  // it, and saying so beats making someone guess.
+  if (status === 404) {
+    return 'This API has no calendar endpoint yet — restart the server so it picks up /api/dashboard/calendar.';
+  }
+  // An HTML body means something other than the API answered (a dev proxy, a static
+  // host's SPA fallback), which is not the same problem as the API itself failing.
+  if (typeof served === 'string' && served.trim().startsWith('<')) {
+    return `Something other than the API answered ${api.defaults.baseURL}/dashboard/calendar (it returned a web page).`;
+  }
+  if (served?.error) return served.error;
+  return `The server returned ${status ?? 'an error'} loading your calendar.`;
+}
+
 export default function SpendCalendar({ refreshToken }) {
   const now = new Date();
   const [month, setMonth] = useState(now.getUTCMonth() + 1);
@@ -126,7 +157,7 @@ export default function SpendCalendar({ refreshToken }) {
       setData(res.data);
     } catch (err) {
       console.error('Calendar load failed', err);
-      setError(err.response?.data?.error || 'Could not load your calendar.');
+      setError(describeFailure(err));
     } finally {
       setLoading(false);
     }

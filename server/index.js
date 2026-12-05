@@ -93,6 +93,10 @@ app.use('/api/dashboard', require('./routes/dashboard'));
 // v2 RAG assistant. routes/ai.js above is the v1 Mongoose-backed one; they share no code.
 app.use('/api/assistant', require('./routes/assistant'));
 
+// Unknown /api routes answer in JSON rather than Express's default HTML 404.
+// See middleware/apiNotFound.js for why this matters. Must stay below every /api mount.
+app.use('/api', require('./middleware/apiNotFound'));
+
 const cron = require('node-cron');
 const RecurringExpense = require('./models/RecurringExpense');
 const Expense = require('./models/Expense');
