@@ -252,6 +252,61 @@ describe('Phase 3 — manual transaction entry against live Postgres', () => {
     );
   });
 
+  test('the list returns the category NAME, not just an id the client cannot render', async () => {
+    // The mobile spend list groups by category. Before this, GET /api/transactions
+    // returned categoryId and no name, so every row fell into "Uncategorised" while the
+    // very same rows were counted correctly against that category's budget — the list
+    // and the budget bar disagreed about one spend, with nothing erroring.
+    const user = await makeUser('catname');
+
+    const cats = await user.api('/api/categories');
+    assert.equal(cats.status, 200, cats.text);
+    const category = cats.body[0];
+    assert.ok(category, 'expected at least one default category');
+
+    const created = await user.api('/api/transactions', {
+      method: 'POST',
+      body: JSON.stringify({
+        amount: 275,
+        merchant: 'Cinema ticket',
+        categoryId: category.id,
+        direction: 'debit',
+      }),
+    });
+    assert.equal(created.status, 201, created.text);
+
+    const list = await user.api('/api/transactions');
+    assert.equal(list.status, 200, list.text);
+    const row = list.body.find((t) => t.merchant === 'Cinema ticket');
+    assert.ok(row, 'the transaction should be listed');
+
+    assert.equal(row.categoryName, category.name);
+    assert.equal(row.categoryId, category.id);
+
+    // Negative control: the flattened relation must not also ship as a nested object.
+    // Leaving both would let a client read `category.name` here and get undefined on
+    // every other endpoint, which is the inconsistency this flattening exists to end.
+    assert.equal(row.category, undefined);
+
+    // Negative control: a row with no category reports null, not the previous row's
+    // name and not a missing key. Without this, a serializer that carried the last
+    // category forward would pass every assertion above.
+    const plain = await user.api('/api/transactions', {
+      method: 'POST',
+      body: JSON.stringify({ amount: 40, merchant: 'Chai', direction: 'debit' }),
+    });
+    assert.equal(plain.status, 201, plain.text);
+
+    const list2 = await user.api('/api/transactions');
+    const uncategorised = list2.body.find((t) => t.merchant === 'Chai');
+    assert.ok(uncategorised, 'the uncategorised transaction should be listed');
+    assert.equal(uncategorised.categoryName, null);
+    assert.ok(
+      'categoryName' in uncategorised,
+      'the key must be present even when null, so clients can tell null from unasked'
+    );
+  });
+
   test('a category belonging to another user is rejected, and nothing is written', async () => {
     const owner = await makeUser('owner');
     const stranger = await makeUser('stranger');

@@ -158,11 +158,27 @@ async function createManual({ userId, amount, merchant, categoryId, occurredAt, 
   };
 }
 
+/**
+ * Shape a transaction row for the wire.
+ *
+ * `amount` is a Prisma Decimal, which serialises to a string — every client would then
+ * be comparing and summing strings.
+ *
+ * `categoryName` is flattened out of the `category` relation when the caller included
+ * it. Without it the clients had a categoryId and no way to render it: the mobile spend
+ * list grouped every transaction under "Uncategorised" even though the same rows were
+ * correctly counted against their category's budget, so the list and the budget bar
+ * disagreed about the same spend. Callers that did not include the relation get null,
+ * which is also what an uncategorised row gets — so a client must not read null as
+ * proof that no category is set unless it asked for one.
+ */
 function serializeTransaction(row) {
   if (!row) return row;
+  const { category, ...rest } = row;
   return {
-    ...row,
+    ...rest,
     amount: Number(row.amount),
+    categoryName: category ? category.name : null,
   };
 }
 
@@ -170,6 +186,7 @@ async function listTransactions(userId) {
   const rows = await prisma.transaction.findMany({
     where: { userId },
     orderBy: { occurredAt: 'desc' },
+    include: { category: { select: { name: true } } },
   });
   return rows.map(serializeTransaction);
 }
