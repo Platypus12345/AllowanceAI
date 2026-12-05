@@ -248,3 +248,126 @@ export function toV1Shape(s: DashboardSummary): V1ShapedStats {
 export async function fetchV1ShapedStats(fresh = false): Promise<V1ShapedStats> {
   return toV1Shape(await fetchDashboard(fresh));
 }
+
+// ---- categories ------------------------------------------------------------
+
+export type V2Category = {
+  id: string;
+  name: string;
+  isDefault: boolean;
+};
+
+export async function fetchCategoriesFull(): Promise<V2Category[]> {
+  const { data } = await api.get<V2Category[]>('/api/categories');
+  return Array.isArray(data) ? data : [];
+}
+
+// ---- budgets ---------------------------------------------------------------
+//
+// What the Goals tab calls a "goal" is a per-category monthly LIMIT, which in v2 is a
+// budget row, not a `/api/goals` savings goal. The two were easy to confuse and getting
+// it wrong would have written savings targets into the budget UI.
+
+export type V2Budget = {
+  id: string;
+  amount: number | string;
+  period: string;
+  categoryId: string | null;
+  category: { id: string; name: string } | null;
+};
+
+export async function fetchBudgets(): Promise<V2Budget[]> {
+  const { data } = await api.get<V2Budget[]>('/api/budgets');
+  return Array.isArray(data) ? data : [];
+}
+
+export async function createBudget(input: {
+  categoryId: string | null;
+  amount: number;
+  period?: string;
+}): Promise<V2Budget> {
+  const { data } = await api.post('/api/budgets', { period: 'monthly', ...input });
+  return data;
+}
+
+export async function updateBudget(
+  id: string,
+  input: { amount?: number; period?: string; categoryId?: string | null }
+): Promise<V2Budget> {
+  const { data } = await api.put(`/api/budgets/${id}`, input);
+  return data;
+}
+
+export async function deleteBudget(id: string): Promise<void> {
+  await api.delete(`/api/budgets/${id}`);
+}
+
+/**
+ * Set a category's monthly limit, creating or updating as needed.
+ *
+ * The screen only knows "this category should cap at N" — it should not have to track
+ * whether a budget row already exists, and a blind POST would stack duplicate budgets
+ * for the same category, which the dashboard would then sum into a limit nobody set.
+ */
+export async function setCategoryLimit(
+  categoryId: string | null,
+  amount: number
+): Promise<V2Budget> {
+  const existing = (await fetchBudgets()).find(
+    (b) => (b.categoryId ?? null) === categoryId && b.period === 'monthly'
+  );
+  return existing
+    ? updateBudget(existing.id, { amount })
+    : createBudget({ categoryId, amount });
+}
+
+// ---- savings goals ---------------------------------------------------------
+
+export type V2Goal = {
+  id: string;
+  title: string;
+  targetAmount: number | string;
+  currentAmount: number | string;
+  deadline: string | null;
+};
+
+export async function fetchGoals(): Promise<V2Goal[]> {
+  const { data } = await api.get<V2Goal[]>('/api/goals');
+  return Array.isArray(data) ? data : [];
+}
+
+// ---- assistant -------------------------------------------------------------
+
+export type AssistantCitation = {
+  text: string;
+  source_id?: string | null;
+  found_by?: string | null;
+};
+
+export type AssistantAnswer = {
+  answer: string;
+  citations?: AssistantCitation[];
+  ungrounded_numbers?: (string | number)[];
+  indexed_count?: number;
+};
+
+/**
+ * Whether the server has an assistant at all.
+ *
+ * A failed check is treated as "not configured" for the same reason the web panel does:
+ * both leave the user with no working assistant, and offering a box that cannot answer
+ * is worse than saying so.
+ */
+export async function assistantConfigured(): Promise<boolean> {
+  try {
+    const { data } = await api.get<{ configured: boolean }>('/api/assistant/status');
+    return Boolean(data?.configured);
+  } catch {
+    return false;
+  }
+}
+
+export async function assistantAsk(question: string): Promise<AssistantAnswer> {
+  const { data } = await api.post<AssistantAnswer>('/api/assistant/ask', { question });
+  return data;
+}

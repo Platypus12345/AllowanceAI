@@ -1,3 +1,15 @@
+// Profile. The identity and the money figures come from v2; a few rows still do not.
+//
+// `fetchGamificationStats` and `fetchUserProfile`/`putUserUpi` are v1 Mongoose routes
+// with no v2 equivalent yet, so they are loaded with allSettled rather than Promise.all.
+// Before this, one dead v1 route rejected the whole batch and the screen rendered as a
+// permanent spinner — a user with no gamification row could not reach their own
+// allowance or SMS settings. Level and UPI now degrade to defaults and everything v2
+// backs still shows.
+//
+// Two controls here did nothing at all and now do what they look like they do: Log Out
+// had no onPress, and Monthly Allowance had a chevron pointing at no destination.
+
 import { useCallback, useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, Platform, ActivityIndicator, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,7 +19,9 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { useSMS } from '@/src/context/SMSContext';
 import { formatINR } from '@/src/lib/formatINR';
-import { fetchMe, fetchBudgetStats, fetchGamificationStats, fetchUserProfile, putUserUpi } from '@/src/api/budgetClient';
+import { fetchGamificationStats, fetchUserProfile, putUserUpi } from '@/src/api/budgetClient';
+import * as v2 from '@/src/api/v2Client';
+import { useAuth } from '@/src/context/AuthContext';
 import { isValidUPI } from '@/src/utils/validation';
 import { useToast } from '@/src/context/ToastContext';
 import { Colors, Fonts } from '@/constants/theme';
@@ -17,31 +31,74 @@ export default function ProfileScreen() {
   const router = useRouter();
   const tabBarHeight = useBottomTabBarHeight();
   const { autoSmsEnabled, setAutoSmsEnabled } = useSMS();
+  const { signOut } = useAuth();
   const [user, setUser] = useState<any>(null);
-  const [stats, setStats] = useState<any>(null);
+  const [allowance, setAllowance] = useState<number | null>(null);
   const [level, setLevel] = useState(1);
   const [levelTitle, setLevelTitle] = useState('Broke Freshman');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [upiId, setUpiId] = useState('');
   const [upiName, setUpiName] = useState('');
   const [editingUpi, setEditingUpi] = useState(false);
+  const [editingAllowance, setEditingAllowance] = useState(false);
+  const [allowanceDraft, setAllowanceDraft] = useState('');
+  const [savingAllowance, setSavingAllowance] = useState(false);
   const toast = useToast();
 
   const load = useCallback(async () => {
     try {
-      const [me, s, gami, prof] = await Promise.all([fetchMe(), fetchBudgetStats(), fetchGamificationStats(), fetchUserProfile()]);
-      setUser({ ...me, badges: gami.badges || [], upiId: prof.upiId, upiName: prof.upiName });
-      setUpiId(prof.upiId || '');
-      setUpiName(prof.upiName || prof.name || '');
-      setStats(s);
-      setLevel(gami.level ?? 1);
-      setLevelTitle(gami.levelTitle ?? 'Broke Freshman');
+      setLoadError(null);
+      // v2 first, and on its own: this is the part that must work.
+      const me = await v2.me();
+      setAllowance(me.monthlyAllowance ?? me.allowance ?? null);
+
+      // v1 extras, each allowed to fail without taking the screen down with it.
+      const [gamiRes, profRes] = await Promise.allSettled([
+        fetchGamificationStats(),
+        fetchUserProfile(),
+      ]);
+      const gami = gamiRes.status === 'fulfilled' ? gamiRes.value : null;
+      const prof: any = profRes.status === 'fulfilled' ? profRes.value : null;
+
+      setUser({
+        ...me,
+        name: prof?.name ?? me.email?.split('@')[0] ?? 'User',
+        badges: gami?.badges || [],
+        upiId: prof?.upiId,
+        upiName: prof?.upiName,
+      });
+      setUpiId(prof?.upiId || '');
+      setUpiName(prof?.upiName || prof?.name || '');
+      setLevel(gami?.level ?? 1);
+      setLevelTitle(gami?.levelTitle ?? 'Broke Freshman');
     } catch (e: unknown) {
       console.error(e);
+      setLoadError('Could not load your profile.');
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const saveAllowance = async () => {
+    const n = parseFloat(allowanceDraft.replace(/,/g, ''));
+    if (isNaN(n) || n <= 0) {
+      toast({ message: 'Enter an amount greater than 0', type: 'warning' });
+      return;
+    }
+    setSavingAllowance(true);
+    try {
+      await v2.setAllowance(n);
+      setAllowance(n);
+      setEditingAllowance(false);
+      toast({ message: 'Allowance updated', type: 'success' });
+    } catch (e: unknown) {
+      const ax = e as { response?: { data?: { error?: string } } };
+      toast({ message: ax.response?.data?.error || 'Could not save allowance', type: 'error' });
+    } finally {
+      setSavingAllowance(false);
+    }
+  };
 
   useEffect(() => {
     void load();
@@ -72,6 +129,11 @@ export default function ProfileScreen() {
               </View>
            </View>
            <Text style={styles.userName}>{user?.name || 'User'}</Text>
+           {loadError ? (
+             <Text style={{ color: Colors.error, fontFamily: Fonts.plus, fontSize: 12, marginTop: 4 }}>
+               {loadError}
+             </Text>
+           ) : null}
            <Text style={styles.userEmail}>{user?.email || 'user@example.com'}</Text>
            <Text style={[styles.userEmail, { marginTop: 8, color: Colors.secondary }]}>{levelTitle}</Text>
         </View>
@@ -81,16 +143,57 @@ export default function ProfileScreen() {
           <Text style={styles.sectionLabel}>Account Settings</Text>
           <View style={styles.card}>
             <BlurView intensity={10} tint="dark" style={styles.cardBlur}>
-              <View style={styles.menuItem}>
+              <TouchableOpacity
+                style={styles.menuItem}
+                onPress={() => {
+                  setAllowanceDraft(allowance != null ? String(allowance) : '');
+                  setEditingAllowance((v) => !v);
+                }}
+              >
                 <View style={[styles.menuIcon, { backgroundColor: `${Colors.primary}20` }]}>
                   <MaterialIcons name="account-balance-wallet" color={Colors.primary} size={20} />
                 </View>
                 <View style={{ flex: 1, marginLeft: 12 }}>
                   <Text style={styles.menuTitle}>Monthly Allowance</Text>
-                  <Text style={styles.menuValue}>₹{formatINR(stats?.totalAllowance || 0)}</Text>
+                  <Text style={styles.menuValue}>
+                    {allowance != null ? `₹${formatINR(allowance)}` : 'Not set — tap to set one'}
+                  </Text>
                 </View>
-                <MaterialIcons name="chevron-right" color={Colors.onSurfaceVariant} size={20} />
-              </View>
+                <MaterialIcons
+                  name={editingAllowance ? 'expand-less' : 'edit'}
+                  color={Colors.onSurfaceVariant}
+                  size={20}
+                />
+              </TouchableOpacity>
+              {editingAllowance && (
+                <View style={{ padding: 12 }}>
+                  <TextInput
+                    style={{ color: 'white', fontFamily: Fonts.plus, backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 12, padding: 12, marginBottom: 8 }}
+                    placeholder="12000"
+                    placeholderTextColor={Colors.onSurfaceVariant}
+                    value={allowanceDraft}
+                    onChangeText={setAllowanceDraft}
+                    keyboardType="decimal-pad"
+                    autoFocus
+                  />
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <TouchableOpacity
+                      disabled={savingAllowance}
+                      style={{ flex: 1, backgroundColor: Colors.primary, padding: 12, borderRadius: 12, alignItems: 'center', opacity: savingAllowance ? 0.6 : 1 }}
+                      onPress={() => void saveAllowance()}
+                    >
+                      {savingAllowance ? (
+                        <ActivityIndicator color="white" size="small" />
+                      ) : (
+                        <Text style={{ color: 'white', fontFamily: Fonts.plusBold }}>Save</Text>
+                      )}
+                    </TouchableOpacity>
+                    <TouchableOpacity style={{ padding: 12 }} onPress={() => setEditingAllowance(false)}>
+                      <Text style={{ color: Colors.onSurfaceVariant, fontFamily: Fonts.plusBold }}>Cancel</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
 
               <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/jars')}>
                 <View style={[styles.menuIcon, { backgroundColor: `${Colors.secondary}20` }]}>
@@ -243,7 +346,14 @@ export default function ProfileScreen() {
 
         {/* Logout */}
 
-        <TouchableOpacity style={styles.logoutButton}>
+        <TouchableOpacity
+          style={styles.logoutButton}
+          onPress={() => {
+            // AuthGate sends an unauthenticated app to /login, so clearing the session
+            // is the whole action — no navigation call to keep in step with it.
+            void signOut();
+          }}
+        >
           <MaterialIcons name="logout" color={Colors.error} size={20} />
           <Text style={styles.logoutText}>Log Out</Text>
         </TouchableOpacity>

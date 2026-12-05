@@ -1,3 +1,20 @@
+// The spend list, backed by the v2 /api/transactions route.
+//
+// Three things here are deliberate and were wrong in the v1 version of this screen:
+//
+//  * The filter chips are built from the data, not from a hardcoded enum. v1 had six
+//    fixed categories; v2 categories are rows a user can add to, so a fixed list would
+//    silently hide every transaction in a category not on it.
+//
+//  * Credits are shown, not filtered out. The tab is called "Spend", but the SMS
+//    pipeline ingests refunds and allowance top-ups too, and a list that dropped them
+//    would disagree with the dashboard totals with no way to tell why. They render as
+//    +₹ in a distinct colour instead.
+//
+//  * Rows flagged as duplicates are excluded, matching every server-side aggregate.
+//    Without this the list would show a spend twice (SMS then Setu AA) while the
+//    month total counted it once.
+
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
@@ -14,23 +31,12 @@ import { BlurView } from 'expo-blur';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { formatINR } from '@/src/lib/formatINR';
-import {
-  fetchExpenses,
-  type ExpenseRow,
-  type ExpenseCategory,
-} from '@/src/api/budgetClient';
+import * as v2 from '@/src/api/v2Client';
+import type { V2Transaction } from '@/src/api/v2Client';
 import { Colors, Fonts } from '@/constants/theme';
 import TopAppBar from '@/components/TopAppBar';
 
-const CATEGORIES: (ExpenseCategory | 'All')[] = [
-  'All',
-  'Food',
-  'Transport',
-  'Shopping',
-  'Entertainment',
-  'Health',
-  'Other',
-];
+const UNCATEGORISED = 'Uncategorised';
 
 const CATEGORY_ICONS: Record<string, string> = {
   Food: 'restaurant',
@@ -50,20 +56,30 @@ const CATEGORY_COLORS: Record<string, string> = {
   Other: Colors.tertiaryContainer,
 };
 
+/** The category a row belongs to, with the server's null treated as one real bucket. */
+function categoryOf(t: V2Transaction): string {
+  return t.categoryName || UNCATEGORISED;
+}
+
 export default function ExpensesScreen() {
   const router = useRouter();
   const tabBarHeight = useBottomTabBarHeight();
-  const [selected, setSelected] = useState<(typeof CATEGORIES)[number]>('All');
-  const [items, setItems] = useState<ExpenseRow[]>([]);
+  const [selected, setSelected] = useState<string>('All');
+  const [items, setItems] = useState<V2Transaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const ex = await fetchExpenses();
-      setItems(ex);
+      setError(null);
+      const rows = await v2.fetchTransactions();
+      // Same exclusion every server aggregate applies. A duplicate-flagged row is a
+      // spend that arrived twice; showing it would make the list contradict the total.
+      setItems(rows.filter((t) => !t.isDuplicateFlag));
     } catch (err) {
       console.error(err);
+      setError('Could not load your spending.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -79,9 +95,23 @@ export default function ExpensesScreen() {
     void load();
   };
 
+  // Chips come from what the user actually has. A category with nothing in it would be
+  // a filter that can only ever show an empty list.
+  const categories = useMemo(() => {
+    const seen = new Set<string>();
+    for (const t of items) seen.add(categoryOf(t));
+    return ['All', ...[...seen].sort()];
+  }, [items]);
+
+  // A filter can outlive the category it names — delete the last Food transaction and
+  // "Food" stops existing. Falling back to All beats showing a permanently empty list.
+  useEffect(() => {
+    if (selected !== 'All' && !categories.includes(selected)) setSelected('All');
+  }, [categories, selected]);
+
   const filtered = useMemo(() => {
     if (selected === 'All') return items;
-    return items.filter((e) => e.category === selected);
+    return items.filter((t) => categoryOf(t) === selected);
   }, [items, selected]);
 
   if (loading && !refreshing) {
@@ -110,7 +140,7 @@ export default function ExpensesScreen() {
           </View>
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {CATEGORIES.map((cat) => {
+            {categories.map((cat) => {
               const active = cat === selected;
               return (
                 <TouchableOpacity
@@ -138,25 +168,52 @@ export default function ExpensesScreen() {
           contentContainerStyle={{ paddingBottom: tabBarHeight + 100, paddingHorizontal: 20 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} />}
         >
-          {filtered.length === 0 ? (
+          {error ? (
             <View style={{ padding: 40, alignItems: 'center' }}>
-              <Text style={{ color: Colors.onSurfaceVariant, fontFamily: Fonts.plus }}>No expenses found</Text>
+              <Text style={{ color: Colors.error, fontFamily: Fonts.plus, textAlign: 'center' }}>
+                {error}
+              </Text>
+            </View>
+          ) : filtered.length === 0 ? (
+            <View style={{ padding: 40, alignItems: 'center' }}>
+              <Text style={{ color: Colors.onSurfaceVariant, fontFamily: Fonts.plus }}>
+                {items.length === 0 ? 'Nothing recorded yet' : 'Nothing in this category'}
+              </Text>
             </View>
           ) : (
             filtered.map((item) => {
-              const color = CATEGORY_COLORS[item.category] || Colors.outline;
-              const icon = CATEGORY_ICONS[item.category] || 'more-horiz';
+              const cat = categoryOf(item);
+              const color = CATEGORY_COLORS[cat] || Colors.outline;
+              const icon = CATEGORY_ICONS[cat] || 'more-horiz';
+              // The v2 sign convention: positive is money out, negative is money in.
+              // Rendering the raw amount would print a refund as a spend.
+              const isCredit = item.amount < 0;
+              const magnitude = Math.abs(item.amount);
               return (
-                <View key={item._id} style={styles.transactionCard}>
+                <View key={item.id} style={styles.transactionCard}>
                   <BlurView intensity={20} tint="dark" style={styles.cardBlur}>
                     <View style={[styles.iconContainer, { backgroundColor: `${color}15` }]}>
-                      <MaterialIcons name={icon as any} size={24} color={color} />
+                      <MaterialIcons
+                        name={(isCredit ? 'south-west' : icon) as any}
+                        size={24}
+                        color={isCredit ? Colors.secondary : color}
+                      />
                     </View>
                     <View style={{ flex: 1, marginLeft: 12 }}>
-                      <Text style={styles.transactionTitle}>{item.description || item.category}</Text>
-                      <Text style={styles.transactionSub}>{item.category} • {new Date(item.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</Text>
+                      <Text style={styles.transactionTitle}>{item.merchant || cat}</Text>
+                      <Text style={styles.transactionSub}>
+                        {cat} • {new Date(item.occurredAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                        {item.source === 'sms' ? ' • SMS' : ''}
+                      </Text>
                     </View>
-                    <Text style={styles.transactionAmount}>₹{formatINR(item.amount)}</Text>
+                    <Text
+                      style={[
+                        styles.transactionAmount,
+                        isCredit && { color: Colors.secondary },
+                      ]}
+                    >
+                      {isCredit ? '+' : ''}₹{formatINR(magnitude)}
+                    </Text>
                   </BlurView>
                 </View>
               );

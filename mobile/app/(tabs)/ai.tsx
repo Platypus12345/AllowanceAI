@@ -1,4 +1,17 @@
-import { useCallback, useState, useRef } from 'react';
+// The assistant, backed by v2 /api/assistant/ask (RAG over the user's own transactions).
+//
+// Two behaviours are carried over from the web panel deliberately, because without them
+// the screen makes claims it cannot support:
+//
+//  * It asks /api/assistant/status first. When no assistant is configured the screen
+//    says so instead of offering an input box that can only ever fail. The v1 header
+//    said "Online" unconditionally — a status indicator that is a decoration.
+//
+//  * Answers show their citations, and an ungrounded answer is labelled above the text
+//    rather than hidden. An assistant that quotes a figure from nowhere, in an app
+//    about money, is the one case the user most needs to be told about.
+
+import { useCallback, useEffect, useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -14,11 +27,19 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { BlurView } from 'expo-blur';
 import { MaterialIcons } from '@expo/vector-icons';
-import { postAiAsk } from '@/src/api/budgetClient';
+import * as v2 from '@/src/api/v2Client';
+import type { AssistantCitation } from '@/src/api/v2Client';
 import { Colors, Fonts } from '@/constants/theme';
 import TopAppBar from '@/components/TopAppBar';
 
-type Msg = { id: string; role: 'user' | 'ai'; text: string };
+type Msg = {
+  id: string;
+  role: 'user' | 'ai';
+  text: string;
+  citations?: AssistantCitation[];
+  ungrounded?: (string | number)[];
+  failed?: boolean;
+};
 
 const QUICK_PROMPTS = [
   'Can I eat out today?',
@@ -34,29 +55,62 @@ export default function AIScreen() {
     {
       id: '0',
       role: 'ai',
-      text: 'Hi! Ask anything about your allowance and spending. I use your live budget from the server.',
+      text: 'Ask anything about your spending. Answers come from your own transactions, and totals are read from the database rather than estimated.',
     },
   ]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  // null while the status check is in flight — distinct from false, so the screen does
+  // not flash "unavailable" before it knows.
+  const [configured, setConfigured] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void v2.assistantConfigured().then((ok) => {
+      if (alive) setConfigured(ok);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const send = useCallback(
     async (text: string) => {
       const q = text.trim();
       if (!q || sending) return;
-      
+
       const userMsg: Msg = { id: String(Date.now()), role: 'user', text: q };
       setMessages((m) => [...m, userMsg]);
       setInput('');
       setSending(true);
-      
+
       try {
-        const answer = await postAiAsk(q);
-        setMessages((m) => [...m, { id: String(Date.now() + 1), role: 'ai', text: answer }]);
-      } catch (e: unknown) {
+        const res = await v2.assistantAsk(q);
         setMessages((m) => [
           ...m,
-          { id: String(Date.now() + 2), role: 'ai', text: 'Oops! I am having trouble connecting to the brain. Please try again later.' },
+          {
+            id: String(Date.now() + 1),
+            role: 'ai',
+            text: res.answer,
+            citations: res.citations,
+            ungrounded: res.ungrounded_numbers,
+          },
+        ]);
+      } catch (e: unknown) {
+        // The server's own reason, when it gave one. "Having trouble connecting to the
+        // brain" was shown for a missing API key, a cold service and a malformed
+        // question alike, and only one of those is worth waiting out.
+        const ax = e as { response?: { data?: { error?: string } } };
+        setMessages((m) => [
+          ...m,
+          {
+            id: String(Date.now() + 2),
+            role: 'ai',
+            failed: true,
+            text:
+              ax.response?.data?.error ||
+              'Could not reach the assistant. The AI service may still be waking up.',
+          },
         ]);
       } finally {
         setSending(false);
@@ -75,11 +129,27 @@ export default function AIScreen() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={styles.aiAvatar}>
               <MaterialIcons name="smart-toy" size={20} color={Colors.primary} />
-              <View style={styles.onlineStatus} />
+              <View
+                style={[
+                  styles.onlineStatus,
+                  configured !== true && { backgroundColor: Colors.outline },
+                ]}
+              />
             </View>
             <View>
               <Text style={styles.headerTitle}>AI Assistant</Text>
-              <Text style={styles.headerSubtitle}>Online</Text>
+              <Text
+                style={[
+                  styles.headerSubtitle,
+                  configured === false && { color: Colors.error },
+                ]}
+              >
+                {configured === null
+                  ? 'Checking…'
+                  : configured
+                    ? 'Online'
+                    : 'Unavailable'}
+              </Text>
             </View>
           </View>
         </View>
@@ -117,12 +187,37 @@ export default function AIScreen() {
                       : { backgroundColor: `${Colors.secondary}15`, borderBottomLeftRadius: 4 }
                   ]}
                 >
+                  {/* Above the answer, never instead of it. A figure the model
+                      produced that was in neither the facts nor the retrieved rows is
+                      the single case the user most needs flagged — and hiding the
+                      answer would remove their chance to judge it. */}
+                  {msg.ungrounded?.length ? (
+                    <View style={styles.ungroundedNotice}>
+                      <MaterialIcons name="warning" size={14} color={Colors.error} />
+                      <Text style={styles.ungroundedText}>
+                        Mentions {msg.ungrounded.join(', ')}, which did not come from your
+                        transactions. Check it before relying on it.
+                      </Text>
+                    </View>
+                  ) : null}
+
                   <Text style={[
                     styles.messageText,
-                    { color: Colors.onSurface }
+                    { color: msg.failed ? Colors.error : Colors.onSurface }
                   ]}>
                     {msg.text}
                   </Text>
+
+                  {msg.citations?.length ? (
+                    <View style={styles.citations}>
+                      <Text style={styles.citationsLabel}>Based on these transactions</Text>
+                      {msg.citations.map((c, i) => (
+                        <Text key={`${c.source_id || 'row'}-${i}`} style={styles.citationItem}>
+                          • {c.text}
+                        </Text>
+                      ))}
+                    </View>
+                  ) : null}
                 </View>
                 {msg.role === 'user' && (
                   <View style={[styles.msgAvatar, { backgroundColor: `${Colors.primary}20` }]}>
@@ -161,13 +256,19 @@ export default function AIScreen() {
                   placeholder="Ask about your finances..."
                   placeholderTextColor={Colors.onSurfaceVariant}
                   style={styles.textInput}
-                  editable={!sending}
+                  editable={!sending && configured !== false}
                   onSubmitEditing={() => send(input)}
                 />
                 <TouchableOpacity
-                  disabled={sending || !input.trim()}
+                  disabled={sending || !input.trim() || configured === false}
                   onPress={() => send(input)}
-                  style={[styles.sendButton, { opacity: (sending || !input.trim()) ? 0.5 : 1 }]}
+                  style={[
+                    styles.sendButton,
+                    {
+                      opacity:
+                        sending || !input.trim() || configured === false ? 0.5 : 1,
+                    },
+                  ]}
                 >
                   <MaterialIcons name="send" size={20} color="white" />
                 </TouchableOpacity>
@@ -239,6 +340,42 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.05)',
+  },
+  ungroundedNotice: {
+    flexDirection: 'row',
+    gap: 6,
+    alignItems: 'flex-start',
+    marginBottom: 8,
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255,255,255,0.1)',
+  },
+  ungroundedText: {
+    flex: 1,
+    fontSize: 11,
+    lineHeight: 15,
+    fontFamily: Fonts.plusBold,
+    color: Colors.error,
+  },
+  citations: {
+    marginTop: 10,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.1)',
+  },
+  citationsLabel: {
+    fontSize: 10,
+    fontFamily: Fonts.plusBold,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    color: Colors.onSurfaceVariant,
+    marginBottom: 4,
+  },
+  citationItem: {
+    fontSize: 11,
+    lineHeight: 16,
+    fontFamily: Fonts.plus,
+    color: Colors.onSurfaceVariant,
   },
   messageText: {
     fontSize: 15,

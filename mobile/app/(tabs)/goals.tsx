@@ -1,3 +1,19 @@
+// Per-category monthly limits, backed by v2 /api/budgets.
+//
+// Despite the tab name, nothing on this screen is a savings goal. It sets a monthly
+// LIMIT per category and shows spend against it, which in v2 is a `budget` row — not a
+// `/api/goals` row, which has a targetAmount and a deadline. Pointing this screen at
+// /api/goals would have written savings targets through a budget UI.
+//
+// The percentages are NOT computed here. /api/dashboard/summary already returns
+// spent / remaining / percentUsed / overBudget per budget, computed by the same code
+// that drives the web dashboard and the home screen. Recomputing them on the phone
+// would be a second implementation of the same arithmetic, free to drift from the
+// first — and the whole point of the v2 move was that the phone and the browser cannot
+// disagree about a number.
+//
+// Categories with no limit set are listed too, so there is somewhere to tap to set one.
+
 import { useCallback, useEffect, useState } from 'react';
 import {
   View,
@@ -16,9 +32,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { BlurView } from 'expo-blur';
 import { MaterialIcons } from '@expo/vector-icons';
-import { api } from '@/src/api/http';
 import { formatINR } from '@/src/lib/formatINR';
-import type { GoalProgressRow, ExpenseCategory } from '@/src/api/budgetClient';
+import * as v2 from '@/src/api/v2Client';
 import { Colors, Fonts } from '@/constants/theme';
 import TopAppBar from '@/components/TopAppBar';
 
@@ -40,23 +55,85 @@ const CATEGORY_COLORS: Record<string, string> = {
   Other: Colors.tertiaryContainer,
 };
 
+/** One category's line on this screen. `limit` is null when none has been set. */
+type CategoryLimit = {
+  categoryId: string | null;
+  category: string;
+  limit: number | null;
+  spent: number;
+  percentage: number;
+  status: 'safe' | 'warning' | 'danger' | null;
+};
+
+/**
+ * Status thresholds, matching the web dashboard's budget rows.
+ *
+ * Derived from percentUsed, which the server computed — this classifies a number it
+ * was given, it does not produce one.
+ */
+function statusFor(percent: number): 'safe' | 'warning' | 'danger' {
+  if (percent >= 100) return 'danger';
+  if (percent >= 80) return 'warning';
+  return 'safe';
+}
+
 export default function GoalsScreen() {
   const tabBarHeight = useBottomTabBarHeight();
-  
-  const [goals, setGoals] = useState<GoalProgressRow[]>([]);
+
+  const [rows, setRows] = useState<CategoryLimit[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  
-  const [editingCategory, setEditingCategory] = useState<ExpenseCategory | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const [editing, setEditing] = useState<CategoryLimit | null>(null);
   const [editLimit, setEditLimit] = useState('');
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const { data } = await api.get('/api/budget/goals/progress');
-      setGoals(data.progress);
+      setError(null);
+      const [summary, categories] = await Promise.all([
+        v2.fetchDashboard(),
+        v2.fetchCategoriesFull(),
+      ]);
+
+      // Budgets that exist, with the server's own spend figures.
+      const byName = new Map<string, CategoryLimit>();
+      for (const b of summary.budgets) {
+        byName.set(b.categoryName, {
+          categoryId: categories.find((c) => c.name === b.categoryName)?.id ?? null,
+          category: b.categoryName,
+          limit: b.amount,
+          spent: b.spent,
+          percentage: Math.round(b.percentUsed),
+          status: statusFor(b.percentUsed),
+        });
+      }
+
+      // Then every category without one, so a limit can be set from here at all.
+      for (const c of categories) {
+        if (byName.has(c.name)) continue;
+        byName.set(c.name, {
+          categoryId: c.id,
+          category: c.name,
+          limit: null,
+          spent: 0,
+          percentage: 0,
+          status: null,
+        });
+      }
+
+      setRows(
+        [...byName.values()].sort((a, b) => {
+          // Categories with a limit first — those are the ones being tracked.
+          if ((a.limit == null) !== (b.limit == null)) return a.limit == null ? 1 : -1;
+          return a.category.localeCompare(b.category);
+        })
+      );
     } catch (e: unknown) {
       console.error(e);
+      setError('Could not load your budgets.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -72,31 +149,40 @@ export default function GoalsScreen() {
     void load();
   };
 
-  const openEditor = (category: ExpenseCategory, currentLimit: number | null) => {
-    setEditingCategory(category);
-    setEditLimit(currentLimit ? String(currentLimit) : '');
+  const openEditor = (row: CategoryLimit) => {
+    setEditing(row);
+    setEditLimit(row.limit != null ? String(row.limit) : '');
+    setSaveError(null);
   };
 
   const closeEditor = () => {
-    setEditingCategory(null);
+    setEditing(null);
     setEditLimit('');
+    setSaveError(null);
   };
 
   const saveGoal = async () => {
-    if (!editingCategory) return;
+    if (!editing) return;
     const limitNum = parseFloat(editLimit.replace(/,/g, ''));
-    if (isNaN(limitNum) || limitNum < 0) return;
-    
+    if (isNaN(limitNum) || limitNum <= 0) {
+      setSaveError('Enter an amount greater than 0.');
+      return;
+    }
+
     setSaving(true);
+    setSaveError(null);
     try {
-      await api.post('/api/budget/goals', {
-        category: editingCategory,
-        monthlyLimit: limitNum,
-      });
+      // Creates or updates. A blind POST would stack a second budget on the same
+      // category and the dashboard would sum both into a limit nobody set.
+      await v2.setCategoryLimit(editing.categoryId, limitNum);
       closeEditor();
       void load();
-    } catch (e) {
+    } catch (e: unknown) {
       console.error(e);
+      const ax = e as { response?: { data?: { error?: string } } };
+      // Left open on failure, with the amount still typed — closing it would look
+      // like the limit saved.
+      setSaveError(ax.response?.data?.error || 'Could not save that limit.');
     } finally {
       setSaving(false);
     }
@@ -115,10 +201,22 @@ export default function GoalsScreen() {
           contentContainerStyle={{ paddingBottom: tabBarHeight + 100, paddingHorizontal: 20 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} />}
         >
-          {loading && goals.length === 0 ? (
+          {loading && rows.length === 0 ? (
             <ActivityIndicator color={Colors.primary} style={{ marginTop: 40 }} />
+          ) : error ? (
+            <View style={{ padding: 40, alignItems: 'center' }}>
+              <Text style={{ color: Colors.error, fontFamily: Fonts.plus, textAlign: 'center' }}>
+                {error}
+              </Text>
+            </View>
+          ) : rows.length === 0 ? (
+            <View style={{ padding: 40, alignItems: 'center' }}>
+              <Text style={{ color: Colors.onSurfaceVariant, fontFamily: Fonts.plus, textAlign: 'center' }}>
+                No categories yet.
+              </Text>
+            </View>
           ) : (
-            goals.map((item) => {
+            rows.map((item) => {
               const icon = CATEGORY_ICONS[item.category] || 'more-horiz';
               const color = CATEGORY_COLORS[item.category] || Colors.outline;
               const hasLimit = item.limit !== null;
@@ -131,7 +229,7 @@ export default function GoalsScreen() {
                 <TouchableOpacity
                   key={item.category}
                   activeOpacity={0.8}
-                  onPress={() => openEditor(item.category, item.limit)}
+                  onPress={() => openEditor(item)}
                   style={styles.goalCard}
                 >
                   <BlurView intensity={20} tint="dark" style={styles.cardBlur}>
@@ -189,14 +287,14 @@ export default function GoalsScreen() {
       </View>
 
       {/* Editor Modal */}
-      <Modal visible={!!editingCategory} transparent animationType="slide" onRequestClose={closeEditor}>
+      <Modal visible={!!editing} transparent animationType="slide" onRequestClose={closeEditor}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.modalOverlay}
         >
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>{editingCategory} Goal</Text>
+              <Text style={styles.modalTitle}>{editing?.category} limit</Text>
               <TouchableOpacity onPress={closeEditor} style={styles.closeButton}>
                 <MaterialIcons name="close" size={24} color={Colors.onSurfaceVariant} />
               </TouchableOpacity>
@@ -212,6 +310,11 @@ export default function GoalsScreen() {
               style={styles.textInput}
               autoFocus
             />
+            {saveError ? (
+              <Text style={{ color: Colors.error, fontFamily: Fonts.plus, fontSize: 13, marginTop: 8 }}>
+                {saveError}
+              </Text>
+            ) : null}
 
             <TouchableOpacity
               disabled={saving}
