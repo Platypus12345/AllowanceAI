@@ -17,7 +17,10 @@ function monthWindow(now = new Date()) {
   const dayStart = new Date(
     Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
   );
-  return { start, end, dayStart };
+  const dayEnd = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)
+  );
+  return { start, end, dayStart, dayEnd };
 }
 
 function num(value) {
@@ -29,7 +32,7 @@ function round2(value) {
 }
 
 async function buildSummary(userId, now = new Date()) {
-  const { start, end, dayStart } = monthWindow(now);
+  const { start, end, dayStart, dayEnd } = monthWindow(now);
 
   const spendWhere = {
     userId,
@@ -45,7 +48,14 @@ async function buildSummary(userId, now = new Date()) {
       _count: { _all: true },
     }),
     prisma.transaction.aggregate({
-      where: { ...spendWhere, occurredAt: { gte: dayStart, lt: end } },
+      // Today ends tomorrow, not at month end. This read `lt: end`, which counted
+      // every row dated from this morning to the last day of the month as spent
+      // TODAY — so one future-dated transaction inflated today's figure and drove
+      // safe-to-spend to zero with a "slow down" verdict the user had not earned.
+      // Nothing in the web form sets a date, which is why it stayed hidden; the SMS
+      // and Setu paths take their timestamp from the message, where a device clock or
+      // a timezone-mangled bank stamp lands in the future easily enough.
+      where: { ...spendWhere, occurredAt: { gte: dayStart, lt: dayEnd } },
       _sum: { amount: true },
     }),
     prisma.transaction.groupBy({

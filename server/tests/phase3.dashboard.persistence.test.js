@@ -185,6 +185,51 @@ describe('Phase 3 — dashboard summary against live Postgres', () => {
     assert.equal(Number(sql[0].total), 450, 'the API agrees with raw SQL');
   });
 
+  test('a later-dated spend does not count as spent TODAY', async () => {
+    const user = await makeUser('todaywindow');
+
+    const now = new Date();
+    // Only run the future-dated half where there IS a later day in this month. On the
+    // last day of the month there is none, and a test that silently asserts nothing is
+    // worse than one that says so.
+    const lastDay = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)
+    ).getUTCDate();
+    const hasLaterDay = now.getUTCDate() < lastDay;
+
+    // Spent today, genuinely.
+    await user.api('/api/transactions', {
+      method: 'POST',
+      body: JSON.stringify({ amount: 120, merchant: 'Today', direction: 'debit' }),
+    });
+
+    if (hasLaterDay) {
+      // Dated later this month. The old window ran today -> month end, so this landed
+      // in "spent today" and drove safe-to-spend to zero.
+      const later = new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 9)
+      ).toISOString();
+      const r = await user.api('/api/transactions', {
+        method: 'POST',
+        body: JSON.stringify({
+          amount: 4000,
+          merchant: 'Dated later',
+          direction: 'debit',
+          occurredAt: later,
+        }),
+      });
+      assert.equal(r.status, 201, r.text);
+    }
+
+    const res = await user.api('/api/dashboard/summary?fresh=1');
+    assert.equal(res.status, 200, res.text);
+    assert.equal(res.body.spend.today, 120, 'only what was actually spent today');
+
+    // The negative control: the later row is still counted in the MONTH. Excluding it
+    // from today must not mean losing it.
+    assert.equal(res.body.spend.month, hasLaterDay ? 4120 : 120);
+  });
+
   test('last month spend does not leak into this month', async () => {
     const user = await makeUser('window');
 
