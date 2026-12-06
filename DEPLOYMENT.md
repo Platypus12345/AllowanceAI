@@ -76,6 +76,15 @@ Confirm with `SELECT '[1,2,3]'::vector;` — it should return a value, not an er
 
 ### 1b. Apply migrations (run this yourself, from your machine)
 
+> **2026-12-06 — a new migration is pending.** `20261206000000_share_links` adds the
+> table behind read-only shared reports. It is purely additive (one table, two
+> indexes, one foreign key) and drops or renames nothing, so it is safe to apply to
+> live data. Until it is applied, `/api/share` and `/api/public/report/:token` will
+> return 500 on production; every other feature of that deploy works. Apply it with
+> exactly the command below — the output should read `1 migration found` ->
+> `Applied migration 20261206000000_share_links`.
+
+
 Migrations are deliberately **not** in the Render build command, so a deploy can never
 silently alter the production database.
 
