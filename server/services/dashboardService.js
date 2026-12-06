@@ -127,6 +127,42 @@ async function buildSummary(userId, now = new Date()) {
   const monthSpend = num(monthAgg._sum.amount);
   const todaySpend = num(todayAgg._sum.amount);
 
+  // Budget headroom, computed per pot and never netted across them.
+  //
+  // This used to be `totalBudget - monthSpend`, which was wrong in two ways that both
+  // read as a plausible number:
+  //
+  //  1. It subtracted spend no budget covers. Spend 1,000 on a category with no budget
+  //     and "left of budget" fell by 1,000 while every budget sat untouched.
+  //  2. It netted an overspend against unrelated slack. 3,000 against a 455 cap beside
+  //     an untouched 2,222 one reported a single -1,523 — one figure for "one budget is
+  //     blown and another is barely used", which are not the same situation and do not
+  //     have the same fix.
+  //
+  // Category budgets are not one pot: Entertainment's unused money cannot be spent on
+  // food. So headroom sums only what is genuinely left (`max(0, remaining)`), overspend
+  // is reported separately rather than cancelling it, and spend outside every budget is
+  // its own figure instead of being quietly deducted from the pots.
+  const hasOverallCap = budgetRows.some((b) => b.categoryId == null);
+  const budgetedCategoryIds = new Set(
+    budgetRows.filter((b) => b.categoryId != null).map((b) => b.categoryId)
+  );
+
+  const remainingHeadroom = budgetRows.reduce((acc, b) => acc + Math.max(0, b.remaining), 0);
+  const overspent = budgetRows.reduce((acc, b) => acc + Math.max(0, -b.remaining), 0);
+  const overBudgetCount = budgetRows.filter((b) => b.overBudget).length;
+
+  // An overall cap (no category) is measured against all spend, so with one present
+  // nothing is unbudgeted. Otherwise it is whatever fell outside a budgeted category —
+  // including spend with no category at all, which no budget can cover.
+  const unbudgetedSpend = hasOverallCap
+    ? 0
+    : [...spentByCategory.entries()].reduce(
+        (acc, [categoryId, amount]) =>
+          categoryId != null && budgetedCategoryIds.has(categoryId) ? acc : acc + amount,
+        0
+      );
+
   // The fallback basis counts only monthly budgets. A weekly budget of 500 is not 500
   // of monthly headroom, and silently treating it as such would overstate safe-to-spend
   // by roughly 4x — so it is excluded rather than approximated.
@@ -154,7 +190,16 @@ async function buildSummary(userId, now = new Date()) {
     budgets: budgetRows,
     totals: {
       budgeted: round2(totalBudget),
-      remaining: round2(totalBudget - monthSpend),
+      // Real headroom: what is left in pots that still have something left. An
+      // overspent pot contributes 0 here, never a negative that eats another's slack.
+      remaining: round2(remainingHeadroom),
+      // How far the over-budget categories have gone past their caps, as a positive
+      // number. Reported, not subtracted.
+      overspent: round2(overspent),
+      overBudgetCount,
+      // Month spend that no budget covers. Previously this was deducted from the pots,
+      // which made unbudgeted spending look like budgeted spending.
+      unbudgetedSpend: round2(unbudgetedSpend),
     },
     goals: goalRows,
     recentTransactions: recent.map((t) => ({

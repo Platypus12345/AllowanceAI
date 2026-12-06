@@ -134,6 +134,120 @@ describe('Phase 3 — dashboard summary against live Postgres', () => {
     }
   });
 
+  test('budget headroom is per pot: an overspend never cancels unrelated slack', async () => {
+    // Category budgets are separate pots — Entertainment's unused money cannot be
+    // spent on food. `budgeted - spent` treated them as one wallet and reported a
+    // single net figure for "one budget is blown and another is barely touched",
+    // which are not the same situation and do not have the same fix.
+    const user = await makeUser('headroom');
+
+    const cats = await user.api('/api/categories');
+    const food = cats.body.find((c) => c.name === 'Food');
+    const ent = cats.body.find((c) => c.name === 'Entertainment');
+    assert.ok(food && ent, 'expected the default Food and Entertainment categories');
+
+    for (const [categoryId, amount] of [
+      [food.id, 2222],
+      [ent.id, 455],
+    ]) {
+      const r = await user.api('/api/budgets', {
+        method: 'POST',
+        body: JSON.stringify({ categoryId, amount, period: 'monthly' }),
+      });
+      assert.equal(r.status, 201, r.text);
+    }
+
+    // 200 of 2222 used in Food; 3000 against a 455 cap in Entertainment.
+    for (const [categoryId, amount] of [
+      [food.id, 200],
+      [ent.id, 3000],
+    ]) {
+      const r = await user.api('/api/transactions', {
+        method: 'POST',
+        body: JSON.stringify({ amount, categoryId, direction: 'debit', occurredAt: thisMonth(2) }),
+      });
+      assert.equal(r.status, 201, r.text);
+    }
+
+    const { status, body } = await user.api('/api/dashboard/summary?fresh=1');
+    assert.equal(status, 200);
+
+    // Only Food still has room, and that is the whole of the headroom.
+    assert.equal(body.totals.remaining, 2022);
+    assert.equal(body.totals.overspent, 2545);
+    assert.equal(body.totals.overBudgetCount, 1);
+
+    // The negative control, and the bug this test exists for: the old
+    // `budgeted - spent` gave 2677 - 3200 = -523, netting Entertainment's overspend
+    // against Food's untouched money. Headroom must never be that number.
+    assert.notEqual(body.totals.remaining, -523);
+    // Nor may it ever go negative: an empty pot contributes nothing, not a debt.
+    assert.ok(body.totals.remaining >= 0, `headroom must not be negative: ${body.totals.remaining}`);
+
+    // The per-budget rows keep their own signed remaining — this changes the summary
+    // figure, not the detail, and the bars still show the overspend as an overspend.
+    const entRow = body.budgets.find((b) => b.categoryName === 'Entertainment');
+    assert.equal(entRow.remaining, -2545);
+    assert.equal(entRow.overBudget, true);
+  });
+
+  test('spend in a category with no budget does not reduce budget headroom', async () => {
+    // This one was invisible: every budget sat untouched while the headline figure
+    // fell, because all month spend was subtracted from the budgeted total regardless
+    // of whether a budget covered it.
+    const user = await makeUser('unbudgeted');
+
+    const cats = await user.api('/api/categories');
+    const food = cats.body.find((c) => c.name === 'Food');
+    const health = cats.body.find((c) => c.name === 'Health');
+    assert.ok(food && health, 'expected the default Food and Health categories');
+
+    const made = await user.api('/api/budgets', {
+      method: 'POST',
+      body: JSON.stringify({ categoryId: food.id, amount: 1000, period: 'monthly' }),
+    });
+    assert.equal(made.status, 201, made.text);
+
+    const before = await user.api('/api/dashboard/summary?fresh=1');
+    assert.equal(before.body.totals.remaining, 1000);
+
+    // Health has no budget; this spend is real but no bar covers it.
+    const spent = await user.api('/api/transactions', {
+      method: 'POST',
+      body: JSON.stringify({
+        amount: 600,
+        categoryId: health.id,
+        direction: 'debit',
+        occurredAt: thisMonth(3),
+      }),
+    });
+    assert.equal(spent.status, 201, spent.text);
+
+    // A transaction with no category at all is unbudgeted too — nothing can cover it.
+    const uncategorised = await user.api('/api/transactions', {
+      method: 'POST',
+      body: JSON.stringify({ amount: 77, direction: 'debit', occurredAt: thisMonth(3) }),
+    });
+    assert.equal(uncategorised.status, 201, uncategorised.text);
+
+    const after = await user.api('/api/dashboard/summary?fresh=1');
+
+    // Food's pot is untouched, so the headroom is unchanged. The old arithmetic gave
+    // 1000 - 677 = 323 here, which is the negative control.
+    assert.equal(after.body.totals.remaining, 1000);
+    assert.notEqual(after.body.totals.remaining, 323);
+
+    // But the money was still spent, and it is reported rather than hidden.
+    assert.equal(after.body.totals.unbudgetedSpend, 677);
+    assert.equal(after.body.spend.month, 677);
+
+    // Negative control on the Food row itself: it must still read as untouched, or
+    // the headroom above would be right for the wrong reason.
+    const foodRow = after.body.budgets.find((b) => b.categoryName === 'Food');
+    assert.equal(foodRow.spent, 0);
+    assert.equal(foodRow.remaining, 1000);
+  });
+
   test('month spend counts debits only, ignoring credits and duplicate-flagged rows', async () => {
     const user = await makeUser('spend');
 

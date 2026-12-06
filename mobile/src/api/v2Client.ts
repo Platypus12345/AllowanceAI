@@ -45,7 +45,23 @@ export type DashboardSummary = {
     percentUsed: number;
     overBudget: boolean;
   }[];
-  totals: { budgeted: number; remaining: number };
+  totals: {
+    budgeted: number;
+    /**
+     * Headroom left across budgets, summed per pot and clamped at zero each.
+     *
+     * NOT `budgeted - spent`. Category budgets are separate pots: an overspent one
+     * contributes 0 rather than a negative that would cancel another's slack, and
+     * spend in categories with no budget is not deducted from them at all — it is
+     * reported as `unbudgetedSpend`.
+     */
+    remaining: number;
+    /** How far over-budget categories have gone past their caps, as a positive number. */
+    overspent: number;
+    overBudgetCount: number;
+    /** Month spend that no budget covers. */
+    unbudgetedSpend: number;
+  };
   goals: {
     id: string;
     title: string;

@@ -169,7 +169,13 @@ export default function DashboardV2Page() {
   }
 
   const spend = summary?.spend || { month: 0, today: 0, transactionCount: 0 };
-  const totals = summary?.totals || { budgeted: 0, remaining: 0 };
+  const totals = summary?.totals || {
+    budgeted: 0,
+    remaining: 0,
+    overspent: 0,
+    overBudgetCount: 0,
+    unbudgetedSpend: 0,
+  };
   const budgets = summary?.budgets || [];
   const goals = summary?.goals || [];
   const recent = summary?.recentTransactions || [];
@@ -239,13 +245,21 @@ export default function DashboardV2Page() {
               There is no number to show here until there is a budget. */}
           {totals.budgeted > 0 ? (
             <Stat
-              label="Left of budget"
+              label="Left to spend in budgets"
               value={money(totals.remaining)}
-              hint={`of ${money(totals.budgeted)} budgeted`}
-              tone={totals.remaining < 0 ? 'warn' : 'good'}
+              /* Not "left of budget": these are separate pots and the money is not
+                 interchangeable, so one figure must not read as one wallet. The hint
+                 names how many pots it is spread across, and an overspent pot is
+                 called out rather than cancelled against another pot's slack. */
+              hint={
+                totals.overBudgetCount > 0
+                  ? `${money(totals.overspent)} over in ${totals.overBudgetCount} of ${budgets.length}`
+                  : `across ${budgets.length} budget${budgets.length === 1 ? '' : 's'}`
+              }
+              tone={totals.overBudgetCount > 0 ? 'warn' : 'good'}
             />
           ) : (
-            <Stat label="Left of budget" value="—" hint="No budget set yet" />
+            <Stat label="Left to spend in budgets" value="—" hint="No budget set yet" />
           )}
         </section>
 
@@ -314,6 +328,15 @@ export default function DashboardV2Page() {
               ))}
             </ul>
           )}
+          {/* Spend that falls under no budget. This used to be deducted from the
+              budget pots, which made it look like budgeted spending and quietly shrank
+              the headline — so it is stated here instead of disappearing into it. */}
+          {totals.unbudgetedSpend > 0 ? (
+            <p className="mb-3 text-sm text-ink-soft">
+              {money(totals.unbudgetedSpend)} of this month&apos;s spending is in categories
+              with no budget, so none of the bars above cover it.
+            </p>
+          ) : null}
           <BudgetForm
             categories={categories}
             existing={budgets}
