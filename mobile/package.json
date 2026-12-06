@@ -10,7 +10,8 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "prebuild": "npx expo prebuild",
-    "build:android": "npx eas-cli build --platform android --profile development"
+    "build:android": "npx eas-cli build --platform android --profile development",
+    "build:apk": "npx eas-cli build --platform android --profile preview"
   },
   "dependencies": {
     "@expo-google-fonts/plus-jakarta-sans": "^0.4.2",
