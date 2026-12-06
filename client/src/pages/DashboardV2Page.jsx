@@ -20,17 +20,11 @@ import GoalForm from '../components/GoalForm';
 import SpendingHealthCard from '../components/SpendingHealthCard';
 import SpendCalendar from '../components/SpendCalendar';
 import AssistantPanel from '../components/AssistantPanel';
+import BudgetListItem from '../components/BudgetListItem';
+import GoalListItem from '../components/GoalListItem';
+import Meter from '../components/Meter';
+import { money } from '../utils/money';
 import useLiveUpdates from '../hooks/useLiveUpdates';
-
-const inr = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 2,
-});
-
-function money(value) {
-  return inr.format(Number(value) || 0);
-}
 
 /** A block heading. Display font, uppercase, with a hard rule under it — the
  *  Notion section divider, drawn at border weight. */
@@ -53,33 +47,6 @@ function Stat({ label, value, hint, tone = 'default' }) {
       <p className={`font-display text-2xl leading-none ${toneClass}`}>{value}</p>
       <p className="nb-label mt-2 mb-0">{label}</p>
       {hint ? <p className="mt-1 text-xs text-ink-soft">{hint}</p> : null}
-    </div>
-  );
-}
-
-/** Segmented, not a ring. Overflow past 100% continues in coral so going over
- *  budget is visibly a different substance, not a redder version of the same. */
-function Meter({ percent, over }) {
-  const pct = Math.max(0, Number(percent) || 0);
-
-  // Past 100% the bar rescales so the whole spend fits, and the first 100% stays teal.
-  // Filling the entire bar coral (the first cut of this) threw away the information
-  // that most of the budget was spent legitimately and only the tail went over.
-  const scale = Math.max(100, pct);
-  const within = (Math.min(pct, 100) / scale) * 100;
-  const beyond = (Math.max(pct - 100, 0) / scale) * 100;
-
-  return (
-    <div
-      className="nb-meter"
-      role="progressbar"
-      aria-valuenow={Math.round(pct)}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuetext={over ? `${Math.round(pct)}% used — over budget` : `${Math.round(pct)}% used`}
-    >
-      <div className="nb-meter-fill" style={{ width: `${within}%` }} />
-      {beyond > 0 ? <div className="nb-meter-over" style={{ width: `${beyond}%` }} /> : null}
     </div>
   );
 }
@@ -285,7 +252,9 @@ export default function DashboardV2Page() {
         </section>
 
         <section>
-          <BlockHeading>Budgets</BlockHeading>
+          <BlockHeading note="A cap per category, filled automatically by your transactions. Each one is its own pot — spare money in one does not cover another.">
+            Budgets
+          </BlockHeading>
           {budgets.length === 0 ? (
             <p className="mb-3 text-sm text-ink-soft">
               No budgets yet. Create one and it will track itself from your transactions.
@@ -293,38 +262,12 @@ export default function DashboardV2Page() {
           ) : (
             <ul className="mb-3 space-y-3">
               {budgets.map((b) => (
-                <li key={b.id} className="nb-block p-4">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="font-display uppercase">{b.categoryName}</span>
-                    <span className="flex items-center gap-3">
-                      <span className="font-mono text-sm">
-                        {money(b.spent)} / {money(b.amount)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => remove('budgets', b.id, b.categoryName)}
-                        aria-label={`Delete the ${b.categoryName} budget`}
-                        className="text-xs font-bold uppercase tracking-widest underline underline-offset-4"
-                      >
-                        Del
-                      </button>
-                    </span>
-                  </div>
-                  <div className="mt-3">
-                    <Meter percent={b.percentUsed} over={b.overBudget} />
-                  </div>
-                  <p className="mt-2 text-xs">
-                    {b.overBudget ? (
-                      <span className="nb-tag nb-tag-coral">
-                        OVER BY {money(Math.abs(b.remaining))}
-                      </span>
-                    ) : (
-                      <span className="text-ink-soft">
-                        {money(b.remaining)} left · {b.percentUsed}% used
-                      </span>
-                    )}
-                  </p>
-                </li>
+                <BudgetListItem
+                  key={b.id}
+                  budget={b}
+                  onDelete={() => remove('budgets', b.id, b.categoryName)}
+                  onSaved={() => load({ fresh: true })}
+                />
               ))}
             </ul>
           )}
@@ -345,34 +288,23 @@ export default function DashboardV2Page() {
         </section>
 
         <section>
-          <BlockHeading>Goals</BlockHeading>
+          <BlockHeading note="Money you have set aside. Use “Add money” on a goal as you save — it is tracked separately from your spending.">
+            Goals
+          </BlockHeading>
           {goals.length === 0 ? (
-            <p className="mb-3 text-sm text-ink-soft">No goals yet.</p>
+            <p className="mb-3 text-sm text-ink-soft">
+              No goals yet. Create one, then put money into it as you save — the bar fills
+              as you go.
+            </p>
           ) : (
             <ul className="mb-3 space-y-3">
               {goals.map((g) => (
-                <li key={g.id} className="nb-block p-4">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="font-display uppercase">{g.title}</span>
-                    <span className="flex items-center gap-3">
-                      <span className="font-mono text-sm">
-                        {money(g.currentAmount)} / {money(g.targetAmount)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => remove('goals', g.id, g.title)}
-                        aria-label={`Delete the goal ${g.title}`}
-                        className="text-xs font-bold uppercase tracking-widest underline underline-offset-4"
-                      >
-                        Del
-                      </button>
-                    </span>
-                  </div>
-                  <div className="mt-3">
-                    <Meter percent={g.percent} over={false} />
-                  </div>
-                  <p className="mt-2 text-xs text-ink-soft">{g.percent}% saved</p>
-                </li>
+                <GoalListItem
+                  key={g.id}
+                  goal={g}
+                  onDelete={() => remove('goals', g.id, g.title)}
+                  onSaved={() => load({ fresh: true })}
+                />
               ))}
             </ul>
           )}
