@@ -23,6 +23,7 @@ import AssistantPanel from '../components/AssistantPanel';
 import BudgetListItem from '../components/BudgetListItem';
 import DetectedSubscriptions from '../components/DetectedSubscriptions';
 import ExportPanel from '../components/ExportPanel';
+import SharePanel from '../components/SharePanel';
 import GoalListItem from '../components/GoalListItem';
 import Meter from '../components/Meter';
 import { money } from '../utils/money';
@@ -379,6 +380,8 @@ export default function DashboardV2Page() {
             </div>
           )}
         </section>
+
+        <SharePanel />
 
         <ExportPanel />
 

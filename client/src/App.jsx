@@ -6,6 +6,7 @@ import ResetPasswordPage from './pages/ResetPasswordPage';
 import DashboardV2Page from './pages/DashboardV2Page';
 import HelpPage from './pages/HelpPage';
 import MonthReportPage from './pages/MonthReportPage';
+import SharedReportPage from './pages/SharedReportPage';
 import SMSSyncPage from './pages/SMSSyncPage';
 import V1RetiredPage from './pages/V1RetiredPage';
 import ProtectedRoute from './pages/ProtectedRoute';
@@ -46,6 +47,11 @@ function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/auth/callback" element={<AuthCallback />} />
           <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
+
+          {/* Public on purpose, and the only route here outside ProtectedRoute that
+              shows a user's data. Someone opening a shared report has no account and
+              must never be asked for one. See server/routes/publicReport.js. */}
+          <Route path="/shared/:token" element={<SharedReportPage />} />
 
           {/* v2 (PostgreSQL/Prisma) is the landing page and the whole app surface. */}
           <Route path="/dashboard" element={

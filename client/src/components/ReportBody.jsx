@@ -23,6 +23,11 @@ function monthLabel(value) {
 export default function ReportBody({ report, heading }) {
   if (!report) return null;
 
+  // null means "this report does not include transactions" (a summary-detail share
+  // link); an empty array means "this month had none". Rendering both as an empty
+  // list would tell a visitor the student spent nothing, which is a different and
+  // false claim.
+  const txnsWithheld = report.transactions === null || report.transactions === undefined;
   const txns = report.transactions || [];
   const byCategory = report.byCategory || [];
 
@@ -78,7 +83,12 @@ export default function ReportBody({ report, heading }) {
       <section>
         <h2 className="text-xl uppercase tracking-tight">Every transaction</h2>
         <hr className="nb-rule mt-2 mb-3" />
-        {txns.length === 0 ? (
+        {txnsWithheld ? (
+          <p className="text-sm text-ink-soft">
+            This report shows totals and categories only. Individual merchants are not
+            included.
+          </p>
+        ) : txns.length === 0 ? (
           <p className="text-sm text-ink-soft">Nothing recorded in this month.</p>
         ) : (
           <table className="nb-table">

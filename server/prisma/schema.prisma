@@ -33,6 +33,7 @@ model User {
   notifications    Notification[]
   documents        Document[]
   auditLogs        AuditLog[]
+  shareLinks       ShareLink[]
 
   @@map("users")
 }
@@ -177,4 +178,39 @@ model AuditLog {
   user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("audit_log")
+}
+
+// A read-only public link to one month's spend report.
+//
+// The use case is a student showing a parent or guardian where the allowance went
+// without handing over the account. That means the thing on the other end of the link
+// has to be strictly less than the app: no login, no history beyond the named month,
+// and no way back to anything else the user owns.
+//
+// `tokenHash`, not the token. The secret is 256 bits of randomness shown to the user
+// exactly once and never stored, so a dump of this table yields no working links.
+// SHA-256 rather than bcrypt deliberately: a slow KDF defends a LOW-ENTROPY secret
+// against guessing, and nothing guesses a 256-bit random value — paying bcrypt's cost
+// on every page view would buy nothing and make the link slow.
+model ShareLink {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  tokenHash    String    @unique @map("token_hash")
+  // 'YYYY-MM'. A link is pinned to one month on purpose: a link that always showed
+  // "the current month" would keep disclosing new spending forever, long after the
+  // conversation it was shared for.
+  month        String
+  // 'summary' = totals and category breakdown only. 'full' also lists every merchant.
+  // Summary is the default because the safe choice should not be the deliberate one.
+  detail       String    @default("summary")
+  expiresAt    DateTime? @map("expires_at") @db.Timestamp()
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamp()
+  viewCount    Int       @default(0) @map("view_count")
+  lastViewedAt DateTime? @map("last_viewed_at") @db.Timestamp()
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamp()
+
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("share_links")
 }

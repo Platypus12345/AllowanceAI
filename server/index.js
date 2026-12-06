@@ -91,6 +91,10 @@ app.use('/api/ingest', require('./routes/ingest'));
 app.use('/api/transactions', require('./routes/transactions'));
 app.use('/api/dashboard', require('./routes/dashboard'));
 app.use('/api/export', require('./routes/export'));
+app.use('/api/share', require('./routes/share'));
+// The only route mounted without verifyJWT. See routes/publicReport.js — it holds one
+// route on purpose, so nothing is ever made public by being added to the wrong file.
+app.use('/api/public', require('./routes/publicReport'));
 // v2 RAG assistant. routes/ai.js above is the v1 Mongoose-backed one; they share no code.
 app.use('/api/assistant', require('./routes/assistant'));
 
