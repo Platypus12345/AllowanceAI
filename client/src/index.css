@@ -116,10 +116,15 @@
   --shadow-offset: 5px;
   --shadow-offset-lg: 8px;
 
-  --shadow-hard: var(--shadow-offset) var(--shadow-offset) 0 0 #0d0d0d;
-  --shadow-hard-sm: var(--shadow-offset-sm) var(--shadow-offset-sm) 0 0 #0d0d0d;
-  --shadow-hard-lg: var(--shadow-offset-lg) var(--shadow-offset-lg) 0 0 #0d0d0d;
-  --shadow-hard-left: calc(-1 * var(--shadow-offset)) var(--shadow-offset) 0 0 #0d0d0d;
+  /* The shadow colour is a token rather than a literal so the dark theme can flip
+     it. A hard black offset is invisible on a dark page, which would silently strip
+     the style's entire depth language in one of the two themes. */
+  --color-shadow: #0d0d0d;
+
+  --shadow-hard: var(--shadow-offset) var(--shadow-offset) 0 0 var(--color-shadow);
+  --shadow-hard-sm: var(--shadow-offset-sm) var(--shadow-offset-sm) 0 0 var(--color-shadow);
+  --shadow-hard-lg: var(--shadow-offset-lg) var(--shadow-offset-lg) 0 0 var(--color-shadow);
+  --shadow-hard-left: calc(-1 * var(--shadow-offset)) var(--shadow-offset) 0 0 var(--color-shadow);
 
   --radius-block: 6px; /* 0 reads as unfinished; 6px reads as decided */
 
@@ -267,7 +272,7 @@
      of these two numbers breaks the physical illusion. */
   .nb-btn:active:not(:disabled) {
     transform: translate(var(--shadow-offset-sm), var(--shadow-offset-sm));
-    box-shadow: 0 0 0 0 var(--color-ink);
+    box-shadow: 0 0 0 0 var(--color-shadow);
   }
 
   .nb-btn:disabled {
@@ -290,12 +295,12 @@
   .nb-btn-pressed {
     background: var(--color-acc-yellow);
     transform: translate(var(--shadow-offset-sm), var(--shadow-offset-sm));
-    box-shadow: 0 0 0 0 var(--color-ink);
+    box-shadow: 0 0 0 0 var(--color-shadow);
   }
 
   .nb-btn-pressed:hover:not(:disabled) {
     transform: translate(var(--shadow-offset-sm), var(--shadow-offset-sm));
-    box-shadow: 0 0 0 0 var(--color-ink);
+    box-shadow: 0 0 0 0 var(--color-shadow);
   }
 
   /* ── Inputs ────────────────────────────────────────────────────────────── */
@@ -508,7 +513,7 @@
 
   .btn-primary:active {
     transform: translate(var(--shadow-offset-sm), var(--shadow-offset-sm));
-    box-shadow: 0 0 0 0 var(--color-ink);
+    box-shadow: 0 0 0 0 var(--color-shadow);
   }
 
   /* The ambient blur-blobs and every glow are gone: this style has no soft
@@ -877,5 +882,120 @@
 
   @page {
     margin: 14mm;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   DARK THEME
+
+   An inversion of the token layer, not a second stylesheet. Every component
+   already draws itself from --color-ink / --color-paper / --color-shadow, so
+   redefining those here restyles the whole app — including the v1 screens that
+   nobody is going to re-audit — without touching a single component.
+
+   `html[data-theme='dark']` rather than a bare `[data-theme]` on purpose:
+   :root and an attribute selector have the same specificity, so the winner
+   would depend on which Tailwind emits last. The extra element in the selector
+   makes it deterministic.
+
+   Three things are NOT a simple colour flip, and each would be a real bug:
+
+    1. The shadow. A hard black offset on a dark page is invisible, which would
+       quietly delete the style's depth language in one theme only. It becomes
+       pure black against cards that are LIGHTER than the page, so the offset
+       still reads as a shadow rather than as a glow.
+
+    2. The two "darkened for contrast" text colours. --color-secondary (#1a8f85)
+       and --color-error (#c62828) exist because the raw teal and coral fail
+       4.5:1 as TEXT on cream. On near-black the problem inverts exactly: those
+       darkened versions are now the ones that fail, so the brighter accents
+       come back as the text colours.
+
+    3. The heatmap ramp. Its lightest step is "no spend" and was literally the
+       paper colour; dark paper makes an unspent day the darkest cell while the
+       scale runs light-to-dark for magnitude, which reverses the meaning. The
+       ramp is re-anchored so intensity still reads as "more spending".
+   ───────────────────────────────────────────────────────────────────────────── */
+html[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Not pure black: #000 with a hard white border is painful to read for long,
+     and it leaves no room for a card to sit above the page. */
+  --color-ink: #f2efe4;
+  --color-ink-soft: #a9a59a;
+  --color-paper: #121212;
+  --color-paper-raised: #1d1d1d;
+
+  /* Cards are lighter than the page, so a black offset still reads as a shadow. */
+  --color-shadow: #000000;
+
+  --color-background: #121212;
+  --color-surface: #121212;
+  --color-surface-container: #1d1d1d;
+  --color-surface-container-low: #1d1d1d;
+  --color-surface-container-high: #242424;
+  --color-surface-container-highest: #2c2c2c;
+  --color-surface-variant: #2c2c2c;
+  --color-surface-bright: #2c2c2c;
+
+  --color-primary: #f2efe4;
+  --color-on-surface: #f2efe4;
+  --color-on-surface-variant: #a9a59a;
+  --color-outline: #f2efe4;
+  --color-outline-variant: #f2efe4;
+
+  /* See note 2 above: the light theme darkens these for contrast on cream, and
+     on near-black it is the darkened versions that fail. */
+  --color-secondary: #3fd9ca;
+  --color-error: #ff7a7a;
+
+  /* Accent fills keep carrying ink-coloured text — but "ink" is now light, and
+     light text on saturated yellow does not pass. These stay dark deliberately:
+     the fill is the same bright yellow in both themes, so what sits on it must
+     be too. */
+  --color-on-primary: #0d0d0d;
+  --color-on-primary-container: #0d0d0d;
+  --color-on-secondary: #0d0d0d;
+  --color-on-secondary-container: #0d0d0d;
+  --color-on-tertiary: #0d0d0d;
+  --color-on-error: #0d0d0d;
+
+  /* See note 3: re-anchored so the ramp still runs quiet -> loud, and the two
+     deep steps carry dark text because they are bright fills. */
+  --heat-none: #1d1d1d;
+  --heat-within: #7a5a00;
+  --heat-over: #e0a800;
+  --heat-far: #ff5c5c;
+
+  --heat-none-on: #f2efe4;
+  --heat-within-on: #f2efe4;
+  --heat-over-on: #0d0d0d;
+  --heat-far-on: #0d0d0d;
+}
+
+/* An accent fill is the same colour in both themes, so text on it must stay dark
+   even though --color-ink has flipped. Without this the yellow focal block and
+   every coral tag render light-on-bright and become unreadable. */
+html[data-theme='dark'] .nb-block-focal,
+html[data-theme='dark'] .nb-btn-primary,
+html[data-theme='dark'] .nb-btn-pressed,
+html[data-theme='dark'] .nb-btn-danger,
+html[data-theme='dark'] .nb-tag-yellow,
+html[data-theme='dark'] .nb-tag-teal,
+html[data-theme='dark'] .nb-tag-coral {
+  color: #0d0d0d;
+}
+
+/* Printing is always on white paper, whatever the screen is set to. Without this
+   a dark-theme user prints a statement with light text on white. */
+@media print {
+  html[data-theme='dark'] {
+    --color-ink: #0d0d0d;
+    --color-ink-soft: #3d3d3d;
+    --color-paper: #ffffff;
+    --color-paper-raised: #ffffff;
+    --color-on-surface: #0d0d0d;
+    --color-secondary: #1a8f85;
+    --color-error: #c62828;
   }
 }

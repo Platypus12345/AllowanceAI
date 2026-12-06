@@ -14,6 +14,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import api from '../api/axios';
 import ReportBody from '../components/ReportBody';
+import ThemeToggle from '../components/ThemeToggle';
 import { downloadFromApi } from '../utils/downloadFile';
 
 export default function MonthReportPage() {
@@ -48,6 +49,7 @@ export default function MonthReportPage() {
             ← AllowanceAI
           </Link>
           <div className="flex flex-wrap gap-2">
+            <ThemeToggle />
             <button type="button" onClick={() => window.print()} className="nb-btn nb-btn-primary text-sm">
               Print / Save as PDF
             </button>

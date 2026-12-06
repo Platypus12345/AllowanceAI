@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import ReportBody from '../components/ReportBody';
+import ThemeToggle from '../components/ThemeToggle';
 
 const API_BASE = `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api`;
 
@@ -51,6 +52,7 @@ export default function SharedReportPage() {
         <div className="mx-auto flex max-w-[760px] flex-wrap items-center justify-between gap-3 px-4 py-3">
           <span className="font-display text-lg uppercase tracking-tight">AllowanceAI</span>
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             <span className="nb-tag">SHARED · READ ONLY</span>
             {report ? (
               <button type="button" onClick={() => window.print()} className="nb-btn text-sm">
