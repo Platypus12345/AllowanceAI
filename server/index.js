@@ -91,6 +91,7 @@ app.use('/api/ingest', require('./routes/ingest'));
 app.use('/api/transactions', require('./routes/transactions'));
 app.use('/api/dashboard', require('./routes/dashboard'));
 app.use('/api/export', require('./routes/export'));
+app.use('/api/digest', require('./routes/digest'));
 app.use('/api/share', require('./routes/share'));
 // The only route mounted without verifyJWT. See routes/publicReport.js — it holds one
 // route on purpose, so nothing is ever made public by being added to the wrong file.
@@ -103,6 +104,24 @@ app.use('/api/assistant', require('./routes/assistant'));
 app.use('/api', require('./middleware/apiNotFound'));
 
 const cron = require('node-cron');
+
+// The weekly digest — Monday 09:00, server time.
+//
+// A nudge that does not need the user to open the app, which is the gap every other
+// screen leaves: a student who has stopped checking is the one who most needs to, and
+// no dashboard reaches them.
+//
+// Cron rather than a request-time check because the whole point is that it fires when
+// nobody is looking. runWeeklyDigest never throws — one user's bad data must not cost
+// everyone else their digest — and it writes an in-app notification regardless of
+// whether email is configured, so the feature degrades to quiet rather than to broken.
+cron.schedule('0 9 * * 1', async () => {
+  try {
+    await require('./services/digestDelivery').runWeeklyDigest();
+  } catch (error) {
+    console.error('Weekly digest cron failed:', error);
+  }
+});
 const RecurringExpense = require('./models/RecurringExpense');
 const Expense = require('./models/Expense');
 

@@ -25,6 +25,7 @@ import DetectedSubscriptions from '../components/DetectedSubscriptions';
 import ExportPanel from '../components/ExportPanel';
 import SharePanel from '../components/SharePanel';
 import ThemeToggle from '../components/ThemeToggle';
+import WeeklyDigest from '../components/WeeklyDigest';
 import GoalListItem from '../components/GoalListItem';
 import Meter from '../components/Meter';
 import { money } from '../utils/money';
@@ -234,6 +235,8 @@ export default function DashboardV2Page() {
             <Stat label="Left to spend in budgets" value="—" hint="No budget set yet" />
           )}
         </section>
+
+        <WeeklyDigest refreshToken={summary?.generatedAt} />
 
         <section>
           <BlockHeading note="One cell per day. Click a day for what went where.">
