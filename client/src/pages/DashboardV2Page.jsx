@@ -21,6 +21,7 @@ import SpendingHealthCard from '../components/SpendingHealthCard';
 import SpendCalendar from '../components/SpendCalendar';
 import AssistantPanel from '../components/AssistantPanel';
 import BudgetListItem from '../components/BudgetListItem';
+import DetectedSubscriptions from '../components/DetectedSubscriptions';
 import GoalListItem from '../components/GoalListItem';
 import Meter from '../components/Meter';
 import { money } from '../utils/money';
@@ -243,6 +244,8 @@ export default function DashboardV2Page() {
         {/* Renders nothing when the server reports no INTERNAL_API_TOKEN — a question box
             that cannot work is worse than none, since the user blames their question. */}
         <AssistantPanel />
+
+        <DetectedSubscriptions refreshToken={summary?.generatedAt} />
 
         <section>
           <BlockHeading note="Cash, or anything your bank did not text you about.">
