@@ -26,6 +26,7 @@ import { isValidUPI } from '@/src/utils/validation';
 import { useToast } from '@/src/context/ToastContext';
 import { Colors, Fonts } from '@/constants/theme';
 import TopAppBar from '@/components/TopAppBar';
+import ShareMonth from '@/components/ShareMonth';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -343,6 +344,8 @@ export default function ProfileScreen() {
             </BlurView>
           </View>
         </View>
+
+        <ShareMonth />
 
         {/* Logout */}
 

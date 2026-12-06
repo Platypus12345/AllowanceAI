@@ -339,17 +339,125 @@ export async function setCategoryLimit(
 
 // ---- savings goals ---------------------------------------------------------
 
+// A savings goal: money set aside toward a target, with an optional date to hit it by.
+//
+// `targetDate`, not `deadline` — this type said `deadline` until it was checked against
+// server/routes/goals.js, which returns a Prisma `Goal` row whose column is
+// `target_date`/`targetDate`. Nothing read the field, so the mismatch never showed up as
+// a bug; it would have read `undefined` the first time a screen tried to show the date.
+//
+// Amounts arrive as strings, not numbers: they are PostgreSQL `numeric`, and the driver
+// hands those over as strings so no cent is lost to a float. Call `goalAmount` on them
+// rather than trusting arithmetic on the raw value.
 export type V2Goal = {
   id: string;
   title: string;
   targetAmount: number | string;
   currentAmount: number | string;
-  deadline: string | null;
+  targetDate: string | null;
 };
+
+/** Coerce a `numeric` field to a number, treating anything unparseable as 0. */
+export function goalAmount(value: number | string | null | undefined): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
 
 export async function fetchGoals(): Promise<V2Goal[]> {
   const { data } = await api.get<V2Goal[]>('/api/goals');
   return Array.isArray(data) ? data : [];
+}
+
+export async function createGoal(input: {
+  title: string;
+  targetAmount: number;
+  currentAmount?: number;
+  targetDate?: string | null;
+}): Promise<V2Goal> {
+  const { data } = await api.post<V2Goal>('/api/goals', input);
+  return data;
+}
+
+export async function updateGoal(
+  id: string,
+  input: { title?: string; targetAmount?: number; currentAmount?: number; targetDate?: string | null }
+): Promise<V2Goal> {
+  const { data } = await api.put<V2Goal>(`/api/goals/${id}`, input);
+  return data;
+}
+
+export async function deleteGoal(id: string): Promise<void> {
+  await api.delete(`/api/goals/${id}`);
+}
+
+/**
+ * Move money into (positive) or out of (negative) a goal's saved balance.
+ *
+ * Deliberately NOT a transaction. Putting 500 aside for a phone is not spending 500, and
+ * the server does not write a transaction row for it either — if it did, every
+ * contribution would inflate the month's spend and the budget meters would move for
+ * money the user still has.
+ *
+ * The server adds the delta in SQL and clamps the result at zero, so two contributions
+ * racing cannot lose one, and taking out more than is saved empties the goal instead of
+ * going negative. `applied` is the movement that actually happened and `clamped` says the
+ * request was trimmed, which is what the UI should report rather than echoing the amount
+ * it asked for.
+ */
+export async function contributeToGoal(
+  id: string,
+  amount: number
+): Promise<V2Goal & { applied: number; clamped: boolean }> {
+  const { data } = await api.post<V2Goal & { applied: number; clamped: boolean }>(
+    `/api/goals/${id}/contribute`,
+    { amount }
+  );
+  return data;
+}
+
+// ---- recurring charges -----------------------------------------------------
+
+/** One charge the server believes repeats, detected from transaction history. */
+export type RecurringCharge = {
+  label: string;
+  merchant: string;
+  categoryName: string | null;
+  typicalAmount: number;
+  monthlyCost: number;
+  periodDays: number;
+  /** "every month", "every 2 weeks", ... — the server's own wording for the cycle. */
+  cadence: string;
+  occurrences: number;
+  firstSeen: string;
+  lastSeen: string;
+  nextDue: string;
+  /** Negative once the charge is overdue, which may mean it lapsed. */
+  daysUntilNext: number;
+  transactionIds: string[];
+};
+
+export type RecurringResponse = {
+  charges: RecurringCharge[];
+  monthlyTotal: number;
+  windowStart: string;
+  transactionsConsidered: number;
+};
+
+/**
+ * Subscriptions and other repeating debits, inferred from what has already been ingested.
+ *
+ * `transactionsConsidered` is returned so an empty list can be explained honestly:
+ * "nothing repeats yet" and "there is not enough history to tell" are different answers,
+ * and only one of them means the user is paying for nothing.
+ */
+export async function fetchRecurring(): Promise<RecurringResponse> {
+  const { data } = await api.get<RecurringResponse>('/api/transactions/recurring');
+  return {
+    charges: Array.isArray(data?.charges) ? data.charges : [],
+    monthlyTotal: Number(data?.monthlyTotal) || 0,
+    windowStart: data?.windowStart ?? '',
+    transactionsConsidered: Number(data?.transactionsConsidered) || 0,
+  };
 }
 
 // ---- assistant -------------------------------------------------------------
@@ -386,4 +494,60 @@ export async function assistantConfigured(): Promise<boolean> {
 export async function assistantAsk(question: string): Promise<AssistantAnswer> {
   const { data } = await api.post<AssistantAnswer>('/api/assistant/ask', { question });
   return data;
+}
+
+// ---- shareable month reports -----------------------------------------------
+
+/**
+ * A link that shows one month's spending to someone with no account.
+ *
+ * `token` is present ONLY in the response that creates the link. The server stores a
+ * SHA-256 of it and nothing else, so there is no endpoint that can return it again —
+ * a link not kept at creation time is unrecoverable and has to be replaced.
+ */
+export type V2ShareLink = {
+  id: string;
+  month: string;
+  detail: 'summary' | 'full';
+  expiresAt: string;
+  revokedAt: string | null;
+  viewCount: number;
+  lastViewedAt: string | null;
+  createdAt: string;
+};
+
+export async function listShareLinks(): Promise<V2ShareLink[]> {
+  const { data } = await api.get<V2ShareLink[]>('/api/share');
+  return Array.isArray(data) ? data : [];
+}
+
+export async function createShareLink(input: {
+  month: string;
+  detail?: 'summary' | 'full';
+  ttlDays?: number;
+}): Promise<V2ShareLink & { token: string }> {
+  const { data } = await api.post<V2ShareLink & { token: string }>('/api/share', input);
+  return data;
+}
+
+export async function revokeShareLink(id: string): Promise<void> {
+  await api.delete(`/api/share/${id}`);
+}
+
+/**
+ * The URL to hand to someone else.
+ *
+ * Built from the WEB origin, not the API's: the recipient opens this in a browser, and
+ * the API host serves no such page. `EXPO_PUBLIC_WEB_URL` is inlined at build time like
+ * every other EXPO_PUBLIC_* value, so a wrong value here ships in the APK.
+ */
+export function shareUrlFor(token: string): string {
+  const base = (process.env.EXPO_PUBLIC_WEB_URL || '').replace(/\/+$/, '');
+  return `${base}/shared/${token}`;
+}
+
+/** The current month as YYYY-MM, in the device's own timezone. */
+export function currentMonth(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }

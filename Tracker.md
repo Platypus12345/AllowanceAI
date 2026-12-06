@@ -61,8 +61,38 @@ Done so far:
   netinfo install. expo-router bundles every file under `app/` via require.context,
   so one bad import fails the whole app.
 
+- **The new feature round, ported to the phone (2026-12-06).** Three of the six web
+  features now exist on mobile, picked on whether the phone is a better place for them
+  than the browser rather than for parity's own sake:
+  - **Savings goals with contributions** (`components/SavingsGoals.tsx`, on the Goals
+    tab). Mobile had NO savings-goal surface at all — the "Goals" tab is per-category
+    monthly limits (`budget` rows), so there was nowhere to put money aside. Create,
+    add money, take out (clamped at zero server-side), delete. A contribution is not a
+    transaction, so the budget meters do not move for money the user still has.
+  - **Repeating charges** (`components/RecurringCharges.tsx`, home screen). Detected
+    server-side; an empty list distinguishes "nothing repeats" from "not enough
+    history yet" using `transactionsConsidered`.
+  - **Share a month** (`components/ShareMonth.tsx`, Profile tab). Straight into the
+    system share sheet, which is the one genuinely mobile-first version of this
+    feature — the student-shows-a-parent case ends in WhatsApp. Needs the new
+    `EXPO_PUBLIC_WEB_URL`: the link must carry the WEB origin, not the API's.
+  - Deliberately NOT ported: CSV/print export (little use on a phone), dark mode (the
+    mobile theme is already dark), weekly digest (it is a push notification problem on
+    mobile, not a panel).
+- **Two real bugs found while porting, both pre-existing:**
+  - `V2Goal.targetDate` was typed `deadline`, a name the server never returns. Nothing
+    read it yet, so it had not surfaced; it would have read `undefined` the first time
+    a screen showed the date.
+  - `justifyContent: 'end'` in `goals.tsx` (not a valid React Native value; `flex-end`
+    is). The invalid value poisoned the inferred type of the whole `StyleSheet.create`
+    object, making every `styles.x` a `ViewStyle | TextStyle | ImageStyle` union —
+    **36 of the repo's 52 TypeScript errors came from that one word.** Now 15, none in
+    any file touched here. The sheet was also laying out at the top of the overlay
+    instead of rising from the bottom.
+
 Still to do:
-- Expenses / goals / ai / profile tabs still call v1 routes.
+- Expenses / ai tabs still call v1 routes. Goals and profile are now mixed: the new
+  sections are v2, the gamification/UPI blocks on profile are still v1.
 - Not yet run on a physical device — needs an EAS development build, because
   `react-native-get-sms-android` is a native module Expo Go cannot load.
 

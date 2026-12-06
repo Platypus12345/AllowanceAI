@@ -36,6 +36,7 @@ import { formatINR } from '@/src/lib/formatINR';
 import * as v2 from '@/src/api/v2Client';
 import { Colors, Fonts } from '@/constants/theme';
 import TopAppBar from '@/components/TopAppBar';
+import SavingsGoals from '@/components/SavingsGoals';
 
 const CATEGORY_ICONS: Record<string, string> = {
   Food: 'restaurant',
@@ -193,7 +194,9 @@ export default function GoalsScreen() {
       <TopAppBar />
       <View style={{ flex: 1, paddingTop: 80 }}>
         <View style={{ paddingHorizontal: 20, marginBottom: 16 }}>
-          <Text style={{ fontSize: 24, fontFamily: Fonts.plusExtraBold, color: Colors.onSurface }}>Budget Goals</Text>
+          <Text style={{ fontSize: 24, fontFamily: Fonts.plusExtraBold, color: Colors.onSurface }}>
+            Budgets &amp; goals
+          </Text>
         </View>
 
         <ScrollView
@@ -201,6 +204,13 @@ export default function GoalsScreen() {
           contentContainerStyle={{ paddingBottom: tabBarHeight + 100, paddingHorizontal: 20 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} />}
         >
+          <View style={{ marginBottom: 4 }}>
+            <Text style={styles.sectionTitle}>Monthly limits</Text>
+            <Text style={styles.sectionNote}>
+              A ceiling on what you spend per category this month. Tap one to change it.
+            </Text>
+          </View>
+
           {loading && rows.length === 0 ? (
             <ActivityIndicator color={Colors.primary} style={{ marginTop: 40 }} />
           ) : error ? (
@@ -256,7 +266,7 @@ export default function GoalsScreen() {
                       {hasLimit && (
                         <View style={{ alignItems: 'flex-end' }}>
                           <Text style={styles.statLabel}>Limit</Text>
-                          <Text style={styles.statValue}>₹{formatINR(item.limit)}</Text>
+                          <Text style={styles.statValue}>₹{formatINR(item.limit ?? 0)}</Text>
                         </View>
                       )}
                     </View>
@@ -283,6 +293,10 @@ export default function GoalsScreen() {
               );
             })
           )}
+
+          <View style={styles.sectionDivider} />
+
+          <SavingsGoals />
         </ScrollView>
       </View>
 
@@ -335,6 +349,25 @@ export default function GoalsScreen() {
 }
 
 const styles = StyleSheet.create({
+  sectionTitle: {
+    fontSize: 20,
+    fontFamily: Fonts.plusExtraBold,
+    color: Colors.onSurface,
+  },
+  sectionNote: {
+    fontSize: 12,
+    fontFamily: Fonts.plus,
+    color: Colors.onSurfaceVariant,
+    marginTop: 4,
+    marginBottom: 16,
+    lineHeight: 17,
+  },
+  sectionDivider: {
+    height: 1,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    marginTop: 8,
+    marginBottom: 24,
+  },
   goalCard: {
     borderRadius: 32,
     overflow: 'hidden',
@@ -419,7 +452,7 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    justifyContent: 'end',
+    justifyContent: 'flex-end',
     backgroundColor: 'rgba(0,0,0,0.6)',
   },
   modalContent: {

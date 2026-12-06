@@ -15,6 +15,7 @@ import { formatINR } from '@/src/lib/formatINR';
 import * as v2 from '@/src/api/v2Client';
 import type { V1ShapedStats, V2Transaction } from '@/src/api/v2Client';
 import TopAppBar from '@/components/TopAppBar';
+import RecurringCharges from '@/components/RecurringCharges';
 import { Colors, Fonts } from '@/constants/theme';
 import { useAuth } from '@/src/context/AuthContext';
 import { StatCardSkeleton, ExpenseItemSkeleton } from '@/src/components/ui/Skeleton';
@@ -229,6 +230,8 @@ export default function DashboardScreen() {
             </View>
           </View>
         </View>
+
+        <RecurringCharges />
 
         {/* Recent Activity */}
         <View style={{ marginTop: 24 }}>
