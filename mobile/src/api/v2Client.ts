@@ -5,7 +5,7 @@
 // so anything ported to v2 should come through here instead. Each function below maps
 // to a route with server-side tests behind it.
 
-import { api } from '@/src/api/http';
+import { api, apiBaseUrl } from '@/src/api/http';
 
 export type V2User = {
   id: string;
@@ -550,4 +550,29 @@ export function shareUrlFor(token: string): string {
 export function currentMonth(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+// ---- Google sign-in --------------------------------------------------------
+
+/**
+ * Where to send the system browser to begin Google sign-in.
+ *
+ * `client=mobile` is what makes the server finish the flow by redirecting to the app's
+ * own scheme instead of the web client. The server records that choice against the
+ * OAuth state nonce rather than trusting it again at the callback, so this parameter
+ * cannot be used to redirect a credential somewhere else.
+ */
+export function googleAuthStartUrl(): string {
+  return `${apiBaseUrl.replace(/\/+$/, '')}/api/auth/google?client=mobile`;
+}
+
+/**
+ * Trade the one-time code from the deep link for a real session.
+ *
+ * The code is single-use and expires in two minutes; see server/services/authCodeStore.js
+ * for why the token itself is not in the redirect.
+ */
+export async function exchangeGoogleCode(code: string): Promise<AuthResponse> {
+  const { data } = await api.post<AuthResponse>('/api/auth/google/exchange', { code });
+  return data;
 }

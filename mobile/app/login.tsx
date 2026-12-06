@@ -6,11 +6,17 @@
 // onPress at all. No token was ever stored, so every API call the app made went out
 // unauthenticated and came back 401, SMS ingestion included.
 //
-// The Google button is gone rather than left in place. Google sign-in on the server
-// redirects to the WEB client's URL with the token in the query string; making that
-// work on a phone needs a deep link back into the app and a server that will redirect
-// to it, which does not exist yet. A button that silently fakes a login is worse than
-// no button, because it fails at the point where someone trusts it.
+// Google sign-in is real as of 2026-12-07. It was absent for a while because the
+// server only knew how to finish the flow in a browser: /auth/google/callback
+// redirected to the WEB client with the token in the query string, and there was no
+// way back into the app. It now takes `?client=mobile`, records that against the OAuth
+// state nonce, and redirects to `allowanceai://auth-callback` with a single-use code
+// that the app exchanges for a token over HTTPS.
+//
+// The earlier version of this screen had a Google button that called
+// router.replace('/(tabs)') and stored nothing — a login that silently succeeded
+// while leaving every request unauthenticated. That is worse than no button, which is
+// why it was deleted rather than left in place until the real flow existed.
 
 import React, { useState } from 'react';
 import {
@@ -32,13 +38,28 @@ import { useAuth } from '@/src/context/AuthContext';
 
 export default function LoginScreen() {
   const router = useRouter();
-  const { signIn, signUp } = useAuth();
+  const { signIn, signUp, signInWithGoogle } = useAuth();
 
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const googleSignIn = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const ok = await signInWithGoogle();
+      // false means the user closed the browser. Showing an error for that would be
+      // telling them off for changing their mind.
+      if (ok) router.replace('/(tabs)');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Google sign-in failed.');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const submit = async () => {
     const trimmed = email.trim();
@@ -140,6 +161,23 @@ export default function LoginScreen() {
               )}
             </TouchableOpacity>
 
+            <View style={styles.dividerRow}>
+              <View style={styles.dividerLine} />
+              <Text style={styles.dividerText}>or</Text>
+              <View style={styles.dividerLine} />
+            </View>
+
+            <TouchableOpacity
+              style={[styles.googleButton, busy && { opacity: 0.6 }]}
+              onPress={googleSignIn}
+              disabled={busy}
+              accessibilityRole="button"
+              accessibilityLabel="Continue with Google"
+            >
+              <MaterialIcons name="login" size={18} color={Colors.onSurface} />
+              <Text style={styles.googleText}>Continue with Google</Text>
+            </TouchableOpacity>
+
             <TouchableOpacity
               style={styles.secondaryAction}
               onPress={() => {
@@ -165,6 +203,33 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 20,
+    marginBottom: 16,
+  },
+  dividerLine: { flex: 1, height: 1, backgroundColor: 'rgba(255,255,255,0.1)' },
+  dividerText: {
+    fontSize: 11,
+    fontFamily: Fonts.plusBold,
+    color: Colors.onSurfaceVariant,
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+  },
+  googleButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    paddingVertical: 16,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
+  },
+  googleText: { fontSize: 15, fontFamily: Fonts.plusBold, color: Colors.onSurface },
   content: {
     flexGrow: 1,
     padding: 32,

@@ -19,6 +19,8 @@ import React, {
   useState,
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as WebBrowser from 'expo-web-browser';
+import * as Linking from 'expo-linking';
 import * as v2 from '@/src/api/v2Client';
 import type { V2User } from '@/src/api/v2Client';
 
@@ -29,6 +31,11 @@ type AuthContextValue = {
   bootstrapping: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string) => Promise<void>;
+  /**
+   * Google sign-in. Resolves true on success and false when the user backed out of the
+   * browser, which is not an error and must not be shown as one.
+   */
+  signInWithGoogle: () => Promise<boolean>;
   signOut: () => Promise<void>;
   refreshUser: () => Promise<void>;
 };
@@ -117,6 +124,53 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [persist]
   );
 
+  /**
+   * Google sign-in, in two hops.
+   *
+   * Hop one opens the system browser at the server's /api/auth/google. Google sends the
+   * user back to the server, which redirects to `allowanceai://auth-callback?code=...`;
+   * `openAuthSessionAsync` is watching for that scheme and hands us the URL.
+   *
+   * Hop two trades the code for a token over HTTPS. The token is deliberately NOT in
+   * the redirect: on Android a custom scheme is not an exclusive claim, so another
+   * installed app can receive that URL. A single-use code that expires in two minutes
+   * is worth little to whoever intercepts it; a 30-day JWT would be worth a lot.
+   *
+   * The system browser is used rather than an in-app WebView on purpose — it shares
+   * Chrome's existing Google session, so most users never type a password, and a
+   * WebView asking for Google credentials is both phishable and refused by Google.
+   */
+  const signInWithGoogle = useCallback(async () => {
+    const redirectUrl = 'allowanceai://auth-callback';
+    const result = await WebBrowser.openAuthSessionAsync(v2.googleAuthStartUrl(), redirectUrl);
+
+    // 'cancel' is the user dismissing the browser, 'dismiss' is iOS doing it for them.
+    // Neither is a failure worth an error message.
+    if (result.type !== 'success' || !result.url) return false;
+
+    const { queryParams } = Linking.parse(result.url);
+    const error = typeof queryParams?.error === 'string' ? queryParams.error : null;
+    if (error) {
+      throw new Error(
+        error === 'invalid_state'
+          ? 'That sign-in attempt expired. Please try again.'
+          : 'Google sign-in did not complete. Please try again.'
+      );
+    }
+
+    const code = typeof queryParams?.code === 'string' ? queryParams.code : null;
+    if (!code) {
+      throw new Error('Google sign-in did not return a code. Please try again.');
+    }
+
+    try {
+      await persist(await v2.exchangeGoogleCode(code));
+      return true;
+    } catch (e) {
+      throw new Error(readableError(e, 'Could not finish Google sign-in.'));
+    }
+  }, [persist]);
+
   const refreshUser = useCallback(async () => {
     try {
       const fresh = await v2.me();
@@ -128,8 +182,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user, token, bootstrapping, signIn, signUp, signOut, refreshUser }),
-    [user, token, bootstrapping, signIn, signUp, signOut, refreshUser]
+    () => ({
+      user,
+      token,
+      bootstrapping,
+      signIn,
+      signUp,
+      signInWithGoogle,
+      signOut,
+      refreshUser,
+    }),
+    [user, token, bootstrapping, signIn, signUp, signInWithGoogle, signOut, refreshUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

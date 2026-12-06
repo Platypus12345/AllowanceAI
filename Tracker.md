@@ -90,6 +90,35 @@ Done so far:
     any file touched here. The sheet was also laying out at the top of the overlay
     instead of rising from the bottom.
 
+- **Google sign-in on mobile, and the login error that lied (2026-12-07).**
+  - The login route answered "Invalid email or password" to anyone whose account has
+    no password — which is true of EVERY Google-created account. Both real Google
+    users in production have `passwordHash = null`, so email+password could never work
+    for them, and the error said the password was wrong. Now returns a distinct
+    message plus `code: 'oauth_only'`. Trade-off accepted and documented in the route:
+    this reveals that an email is registered, which the generic message hid. It leaks
+    only for accounts with NO password, so it cannot confirm a password guess, and the
+    negative controls assert a wrong password on a real password account stays generic.
+  - Google sign-in now works on the phone, via a one-time code rather than a token in
+    the redirect. `/api/auth/google?client=mobile` records the client against an OAuth
+    `state` nonce; the callback redirects to `allowanceai://auth-callback?code=...`;
+    the app exchanges the code at `POST /api/auth/google/exchange` over HTTPS. A
+    30-day JWT must not travel in a custom-scheme redirect, because on Android a
+    custom scheme is not an exclusive claim and a second app registering
+    `allowanceai` would receive it. The code is single-use and expires in 2 minutes.
+  - The flow also gained the CSRF protection it never had: the previous callback
+    accepted any request, since passport's own `state: true` needs a session and this
+    API is stateless. `client` is read from the SERVER's record of the state, never
+    back off the callback URL — reading it from the query string would be an open
+    redirect that hands a fresh credential to any address an attacker can inject.
+  - `services/authCodeStore.js` keeps codes and states in process memory, which
+    assumes a single API instance (true on Render today). Behind more than one, these
+    move to Redis — `redeemCode`'s delete-before-expiry-check invariant is the one
+    thing a replacement must preserve, or concurrent requests can both redeem.
+  - 21 new tests (174 total, all green), including the replay and forged-state cases.
+  - Also purged 6 `@allowanceai-test.invalid` accounts from production, leaving the 3
+    real ones.
+
 Still to do:
 - Expenses / ai tabs still call v1 routes. Goals and profile are now mixed: the new
   sections are v2, the gamification/UPI blocks on profile are still v1.
