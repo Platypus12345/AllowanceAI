@@ -400,3 +400,36 @@ Phase 1 cards were marked Done because CI went green after adding Prisma + valid
 - **Done:** DoD met.
 
 As each Implementation Plan phase is broken down into tasks, add them here under To Do in the order they should be tackled.
+
+---
+
+## 2026-12-06 — Feature round (post-Phase 4)
+
+Six features, one commit each, all on `main`. 153 server tests pass; client builds
+and lints clean.
+
+| Feature | Server | Client | Tests |
+|---|---|---|---|
+| Edit budgets; pay into / withdraw from goals | `POST /api/goals/:id/contribute` (atomic `UPDATE`, clamped at zero) | `BudgetListItem`, `GoalListItem` | 7 |
+| Recurring-charge detection | `services/recurringDetector.js`, `GET /api/transactions/recurring` | `DetectedSubscriptions` | 15 |
+| CSV export + printable statement | `services/exportService.js`, `routes/export.js` | `ExportPanel`, `MonthReportPage`, print stylesheet | 8 |
+| Shareable read-only report | `share_links` table, `routes/share.js`, `routes/publicReport.js` | `SharePanel`, `SharedReportPage` | 14 |
+| Dark theme | — | token inversion in `index.css`, `ThemeToggle`, pre-paint script | — |
+| Weekly digest | `services/digestService.js` + `digestDelivery.js`, Monday 09:00 cron | `WeeklyDigest` | 13 |
+
+**Migration:** `20261206000000_share_links` — purely additive (one table, two indexes,
+one FK). Nothing dropped or renamed, so it is safe against production data.
+
+**New optional env vars** (`server/.env.example`): `SMTP_URL`, `DIGEST_FROM`. Both
+blank is a supported configuration — the weekly digest then writes an in-app
+notification only, and `GET /api/digest` reports `emailConfigured: false` so the UI
+says so rather than promising an email that never arrives.
+
+**Deliberately not done:**
+- No PDF library. The printable statement uses the browser's print dialog.
+- No email provider SDK. SMTP only, so no provider is baked into the repo.
+- Mobile app not updated for any of these — web only, per the hold on mobile work.
+
+**Still on v1 (unported):** jars, splits, wishlist, analytics, report, prediction,
+request-money, saving-tips, ai-personality.
+
