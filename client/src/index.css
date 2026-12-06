@@ -822,3 +822,60 @@
     border-color: CanvasText;
   }
 }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   PRINT
+
+   This is the app's entire PDF story. Every browser's print dialog can save a
+   PDF, and it produces a better file than a server-side renderer: real text,
+   selectable and searchable, at the system's own page size — for none of the
+   tens of megabytes a layout engine costs on a free-tier dyno.
+
+   What that trade requires is that the printed page be a DOCUMENT and not a
+   photograph of a screen. So: drop the chrome, drop the hard shadows (they
+   print as grey smears and cost ink for nothing), and stop tables breaking
+   across pages mid-row.
+   ───────────────────────────────────────────────────────────────────────────── */
+@media print {
+  .nb-no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #fff;
+  }
+
+  /* Shadows are the style's signature on screen and a liability on paper. Borders
+     stay — they are what makes the tables readable in black and white. */
+  .nb-block,
+  .nb-table,
+  .nb-btn {
+    box-shadow: none !important;
+  }
+
+  main {
+    padding: 0 !important;
+    max-width: none !important;
+  }
+
+  /* A row split across a page break is the one thing that makes a printed
+     statement hard to reconcile against a bank. */
+  tr,
+  .nb-block {
+    break-inside: avoid;
+  }
+
+  thead {
+    display: table-header-group; /* repeat column headers on every page */
+  }
+
+  /* Accent fills become near-solid blocks in grayscale. The report is read, not
+     admired. */
+  .nb-block-focal {
+    background: #fff !important;
+  }
+
+  @page {
+    margin: 14mm;
+  }
+}

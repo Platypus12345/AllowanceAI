@@ -5,6 +5,7 @@ import AuthCallback from './pages/AuthCallback';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import DashboardV2Page from './pages/DashboardV2Page';
 import HelpPage from './pages/HelpPage';
+import MonthReportPage from './pages/MonthReportPage';
 import SMSSyncPage from './pages/SMSSyncPage';
 import V1RetiredPage from './pages/V1RetiredPage';
 import ProtectedRoute from './pages/ProtectedRoute';
@@ -68,6 +69,14 @@ function App() {
           <Route path="/profile/sms-sync" element={
             <ProtectedRoute>
               <SMSSyncPage />
+            </ProtectedRoute>
+          } />
+
+          {/* A printable statement for one month. Its own route so it can be opened,
+              printed and bookmarked without the dashboard's chrome around it. */}
+          <Route path="/report/:month" element={
+            <ProtectedRoute>
+              <MonthReportPage />
             </ProtectedRoute>
           } />
 
