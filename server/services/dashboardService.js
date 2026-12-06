@@ -31,6 +31,30 @@ function round2(value) {
   return Math.round(value * 100) / 100;
 }
 
+/**
+ * A percentage that does not round away the truth.
+ *
+ * `Math.round` lied at both ends. ₹200 saved toward a ₹10,00,000 car is 0.02%, which
+ * rounded to "0% saved" — indistinguishable from having saved nothing, next to a figure
+ * plainly showing ₹200. And 9,980 of 10,000 rounded to "100%", which reads as done when
+ * ₹20 is still owed.
+ *
+ * So: under 1% keeps two decimals rather than collapsing to zero, and a value short of
+ * the target never displays as 100. Over 100 is left alone — an overspent budget really
+ * is at 126%, and that is the number to show.
+ */
+function percentOf(part, whole) {
+  if (!(whole > 0)) return 0;
+  const raw = (part / whole) * 100;
+  if (raw <= 0) return 0;
+  if (raw >= 100) return Math.round(raw);
+  // Two decimals below 1%, so a real but tiny amount of progress stays visible.
+  if (raw < 1) return Math.max(0.01, Math.round(raw * 100) / 100);
+  const rounded = Math.round(raw);
+  // Rounding must not promote "nearly done" to "done".
+  return rounded >= 100 ? 99.9 : rounded;
+}
+
 async function buildSummary(userId, now = new Date()) {
   const { start, end, dayStart, dayEnd } = monthWindow(now);
 
@@ -105,7 +129,7 @@ async function buildSummary(userId, now = new Date()) {
       amount: round2(amount),
       spent: round2(spent),
       remaining: round2(amount - spent),
-      percentUsed: amount > 0 ? Math.round((spent / amount) * 100) : 0,
+      percentUsed: percentOf(spent, amount),
       overBudget: spent > amount,
     };
   });
@@ -119,7 +143,7 @@ async function buildSummary(userId, now = new Date()) {
       targetAmount: round2(target),
       currentAmount: round2(current),
       targetDate: g.targetDate,
-      percent: target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0,
+      percent: Math.min(100, percentOf(current, target)),
     };
   });
 

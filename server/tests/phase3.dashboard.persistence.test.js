@@ -248,6 +248,47 @@ describe('Phase 3 — dashboard summary against live Postgres', () => {
     assert.equal(foodRow.remaining, 1000);
   });
 
+  test('a percentage never rounds progress to zero, nor nearly-done to done', async () => {
+    // Both ends of Math.round were wrong in a way that contradicted the figure printed
+    // beside them: 200 saved toward 10,00,000 showed "0% saved", and 9,980 of 10,000
+    // showed "100%" with 20 still to go.
+    const user = await makeUser('percent');
+
+    const tiny = await user.api('/api/goals', {
+      method: 'POST',
+      body: JSON.stringify({ title: 'Car', targetAmount: 1000000, currentAmount: 200 }),
+    });
+    assert.equal(tiny.status, 201, tiny.text);
+
+    const nearly = await user.api('/api/goals', {
+      method: 'POST',
+      body: JSON.stringify({ title: 'Phone', targetAmount: 10000, currentAmount: 9980 }),
+    });
+    assert.equal(nearly.status, 201, nearly.text);
+
+    const { body } = await user.api('/api/dashboard/summary?fresh=1');
+
+    const car = body.goals.find((g) => g.title === 'Car');
+    assert.equal(car.percent, 0.02);
+    // The negative control: this is exactly what it used to say, beside "₹200.00".
+    assert.notEqual(car.percent, 0);
+
+    const phone = body.goals.find((g) => g.title === 'Phone');
+    assert.equal(phone.percent, 99.9);
+    // The other negative control: 99.8% must never present itself as finished.
+    assert.notEqual(phone.percent, 100);
+
+    // And a genuinely finished goal still reads 100, or the guard above would have
+    // made completion unreachable.
+    const done = await user.api('/api/goals', {
+      method: 'POST',
+      body: JSON.stringify({ title: 'Shoes', targetAmount: 500, currentAmount: 500 }),
+    });
+    assert.equal(done.status, 201, done.text);
+    const after = await user.api('/api/dashboard/summary?fresh=1');
+    assert.equal(after.body.goals.find((g) => g.title === 'Shoes').percent, 100);
+  });
+
   test('month spend counts debits only, ignoring credits and duplicate-flagged rows', async () => {
     const user = await makeUser('spend');
 
