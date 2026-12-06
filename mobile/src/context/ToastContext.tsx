@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Colors, Fonts } from '@/constants/theme';
 
 type ToastType = 'success' | 'error' | 'warning' | 'info';
 
@@ -13,17 +13,28 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const insets = useSafeAreaInsets();
 
-  const showToast = useCallback(({ message, type = 'info', duration = 3000 }) => {
-    const id = Date.now();
-    setToasts((prev) => [...prev, { id, message, type }]);
-    setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), duration);
-  }, []);
+  const showToast = useCallback(
+    ({
+      message,
+      type = 'info',
+      duration = 3000,
+    }: {
+      message: string;
+      type?: ToastType;
+      duration?: number;
+    }) => {
+      const id = Date.now();
+      setToasts((prev) => [...prev, { id, message, type }]);
+      setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), duration);
+    },
+    []
+  );
 
-  const borderColor = (type: ToastType) => {
-    if (type === 'success') return '#10b981';
-    if (type === 'error') return '#ef4444';
-    if (type === 'warning') return '#f59e0b';
-    return '#8083ff';
+  const accent = (type: ToastType) => {
+    if (type === 'success') return Colors.secondaryContainer;
+    if (type === 'error') return Colors.errorContainer;
+    if (type === 'warning') return Colors.tertiaryContainer;
+    return Colors.primaryContainer;
   };
 
   const icon = (type: ToastType) => {
@@ -38,10 +49,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       <View style={[styles.container, { top: insets.top + 8 }]} pointerEvents="box-none">
         {toasts.map((t) => (
-          <BlurView key={t.id} intensity={40} tint="dark" style={[styles.toast, { borderLeftColor: borderColor(t.type) }]}>
+          <View key={t.id} style={[styles.toast, { borderLeftColor: accent(t.type) }]}>
             <Text style={styles.icon}>{icon(t.type)}</Text>
             <Text style={styles.message}>{t.message}</Text>
-          </BlurView>
+          </View>
         ))}
       </View>
     </ToastContext.Provider>
@@ -67,11 +78,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     padding: 14,
-    borderRadius: 16,
     overflow: 'hidden',
-    borderLeftWidth: 4,
-    backgroundColor: 'rgba(45, 52, 73, 0.6)',
+    borderWidth: 2,
+    borderColor: Colors.outline,
+    borderLeftWidth: 8,
+    backgroundColor: Colors.surfaceContainer,
   },
   icon: { fontSize: 18 },
-  message: { flex: 1, color: '#fff', fontSize: 14, fontWeight: '600' },
+  message: {
+    flex: 1,
+    color: Colors.onSurface,
+    fontSize: 14,
+    fontFamily: Fonts.plusBold,
+  },
 });

@@ -27,14 +27,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
-import { BlurView } from 'expo-blur';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { formatINR } from '@/src/lib/formatINR';
 import * as v2 from '@/src/api/v2Client';
 import type { V2Transaction } from '@/src/api/v2Client';
 import { Colors, Fonts } from '@/constants/theme';
-import TopAppBar from '@/components/TopAppBar';
+import TopAppBar, { useTopBarHeight } from '@/components/TopAppBar';
 
 const UNCATEGORISED = 'Uncategorised';
 
@@ -64,6 +63,8 @@ function categoryOf(t: V2Transaction): string {
 export default function ExpensesScreen() {
   const router = useRouter();
   const tabBarHeight = useBottomTabBarHeight();
+  // Measured, not guessed: the bar is its content plus the status-bar inset.
+  const topBar = useTopBarHeight();
   const [selected, setSelected] = useState<string>('All');
   const [items, setItems] = useState<V2Transaction[]>([]);
   const [loading, setLoading] = useState(true);
@@ -125,7 +126,7 @@ export default function ExpensesScreen() {
   return (
     <SafeAreaView edges={['left', 'right']} style={{ flex: 1 }}>
       <TopAppBar />
-      <View style={{ flex: 1, paddingTop: 80 }}>
+      <View style={{ flex: 1, paddingTop: topBar }}>
         {/* Header & Filter Section */}
         <View style={{ paddingHorizontal: 20, marginBottom: 16 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
@@ -191,7 +192,7 @@ export default function ExpensesScreen() {
               const magnitude = Math.abs(item.amount);
               return (
                 <View key={item.id} style={styles.transactionCard}>
-                  <BlurView intensity={20} tint="dark" style={styles.cardBlur}>
+                  <View style={styles.cardBlur}>
                     <View style={[styles.iconContainer, { backgroundColor: `${color}15` }]}>
                       <MaterialIcons
                         name={(isCredit ? 'south-west' : icon) as any}
@@ -214,7 +215,7 @@ export default function ExpensesScreen() {
                     >
                       {isCredit ? '+' : ''}₹{formatINR(magnitude)}
                     </Text>
-                  </BlurView>
+                  </View>
                 </View>
               );
             })
@@ -232,7 +233,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primaryContainer,
     paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: 12,
+    borderRadius: 0,
     gap: 4,
   },
   addButtonText: {
@@ -243,10 +244,10 @@ const styles = StyleSheet.create({
   filterChip: {
     paddingHorizontal: 20,
     paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderRadius: 0,
+    backgroundColor: 'rgba(13,13,13,0.06)',
+    borderWidth: 2,
+    borderColor: 'rgba(13,13,13,0.10)',
   },
   filterChipActive: {
     backgroundColor: 'rgba(128, 131, 255, 0.2)',
@@ -261,11 +262,11 @@ const styles = StyleSheet.create({
     color: Colors.primary,
   },
   transactionCard: {
-    borderRadius: 24,
+    borderRadius: 0,
     overflow: 'hidden',
     marginBottom: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
+    borderWidth: 2,
+    borderColor: 'rgba(13,13,13,0.06)',
   },
   cardBlur: {
     flexDirection: 'row',
@@ -275,7 +276,7 @@ const styles = StyleSheet.create({
   iconContainer: {
     width: 48,
     height: 48,
-    borderRadius: 16,
+    borderRadius: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },

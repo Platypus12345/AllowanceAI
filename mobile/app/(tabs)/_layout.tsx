@@ -1,13 +1,44 @@
+// The tab bar.
+//
+// THREE TABS RENDERED AS "?" AND NOBODY NOTICED
+//
+// MaterialIcons names are kebab-case. This file asked for `auto_awesome`,
+// `track_changes` and `account_circle`, which are not names in the set, so the icon
+// font fell back to its missing-glyph box — a literal question mark — for Ask AI,
+// Goals and Profile. `dashboard` and `payments` happen to be valid, which is exactly
+// why Home and Spend looked fine and the other three did not.
+//
+// `MaterialIcons.glyphMap` is the list TypeScript checks against, so typing the names
+// as `keyof typeof MaterialIcons.glyphMap` rather than `string` makes a wrong name a
+// compile error instead of a question mark on a user's screen. The old `Record<string,
+// string>` is what let these through.
+//
+// THE "EXPLORE" TAB
+//
+// app/(tabs)/explore.tsx was Expo template scaffolding. It was never declared as a
+// Tabs.Screen, but expo-router routes every file in the folder regardless, so it
+// appeared anyway and fell through to the `|| 'circle'` default — the grey dot. The
+// file is deleted; declaring screens is not enough to hide one.
+
 import { useEffect, useRef } from 'react';
 import { Tabs } from 'expo-router';
 import { View, Text, TouchableOpacity, StyleSheet, Animated, Keyboard } from 'react-native';
-import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { Colors, Fonts } from '../../constants/theme';
+import { Colors, Fonts, Type } from '../../constants/theme';
 
-function TabIcon({ name, focused, color }: { name: string; focused: boolean; color: string }) {
+type IconName = keyof typeof MaterialIcons.glyphMap;
+
+/** Every tab's icon, checked by the compiler against the real glyph set. */
+const ICONS: Record<string, IconName> = {
+  index: 'dashboard',
+  expenses: 'payments',
+  goals: 'track-changes',
+  profile: 'account-circle',
+};
+
+function TabIcon({ name, focused, color }: { name: IconName; focused: boolean; color: string }) {
   const scale = useRef(new Animated.Value(focused ? 1.1 : 1)).current;
 
   useEffect(() => {
@@ -20,27 +51,33 @@ function TabIcon({ name, focused, color }: { name: string; focused: boolean; col
 
   return (
     <Animated.View style={{ alignItems: 'center', transform: [{ scale }] }}>
-      <MaterialIcons name={name as keyof typeof MaterialIcons.glyphMap} size={24} color={color} />
+      <MaterialIcons name={name} size={24} color={color} />
       {focused && <View style={styles.activeDot} />}
     </Animated.View>
   );
 }
 
-function CustomTabBar({ state, descriptors, navigation }) {
+type TabBarProps = {
+  state: { routes: { key: string; name: string }[]; index: number };
+  descriptors: Record<string, { options: { tabBarLabel?: string; title?: string } }>;
+  navigation: {
+    emit: (e: { type: string; target: string; canPreventDefault: boolean }) => { defaultPrevented: boolean };
+    navigate: (name: string) => void;
+  };
+};
+
+function CustomTabBar({ state, descriptors, navigation }: TabBarProps) {
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={[styles.tabBarContainer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-      <BlurView intensity={40} tint="dark" style={styles.blurBackground} />
+    <View style={[styles.tabBarContainer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+      {/* A solid bordered bar, not a blur. Translucency is a dark-theme device and has
+          no equivalent in the paper-and-ink design the rest of the app now uses. */}
+      <View style={styles.barSurface} />
       <View style={styles.tabItemsContainer}>
         {state.routes.map((route, index) => {
           const { options } = descriptors[route.key];
-          const label =
-            options.tabBarLabel !== undefined
-              ? options.tabBarLabel
-              : options.title !== undefined
-                ? options.title
-                : route.name;
+          const label = options.tabBarLabel ?? options.title ?? route.name;
           const isFocused = state.index === index;
 
           const onPress = () => {
@@ -51,7 +88,6 @@ function CustomTabBar({ state, descriptors, navigation }) {
               target: route.key,
               canPreventDefault: true,
             });
-
             if (!isFocused && !event.defaultPrevented) {
               navigation.navigate(route.name);
             }
@@ -67,29 +103,43 @@ function CustomTabBar({ state, descriptors, navigation }) {
                   }}
                   activeOpacity={0.8}
                   style={[styles.fabButton, isFocused && styles.fabButtonActive]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Ask AI"
                 >
-                  <MaterialIcons name="auto_awesome" size={28} color="white" />
+                  <MaterialIcons name="auto-awesome" size={26} color={Colors.onPrimaryContainer} />
                 </TouchableOpacity>
-                <Text style={[styles.fabLabel, isFocused && { color: Colors.onSurface }]}>Ask AI</Text>
+                <Text style={[styles.fabLabel, isFocused && { color: Colors.onSurface }]}>
+                  Ask AI
+                </Text>
               </View>
             );
           }
 
-          const icons: Record<string, string> = {
-            index: 'dashboard',
-            expenses: 'payments',
-            goals: 'track_changes',
-            profile: 'account_circle',
-          };
+          const icon = ICONS[route.name];
+          // A route with no icon mapped is a route that should not be in the bar.
+          // Rendering a placeholder is how `explore` stayed visible for so long.
+          if (!icon) return null;
 
           return (
-            <TouchableOpacity key={route.key} onPress={onPress} style={styles.tabItem} activeOpacity={0.7}>
+            <TouchableOpacity
+              key={route.key}
+              onPress={onPress}
+              style={styles.tabItem}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={String(label)}
+            >
               <TabIcon
-                name={icons[route.name] || 'circle'}
+                name={icon}
                 focused={isFocused}
-                color={isFocused ? Colors.primary : Colors.onSurfaceVariant}
+                color={isFocused ? Colors.onSurface : Colors.onSurfaceVariant}
               />
-              <Text style={[styles.tabLabel, { color: isFocused ? Colors.onSurface : Colors.onSurfaceVariant }]}>
+              <Text
+                style={[
+                  styles.tabLabel,
+                  { color: isFocused ? Colors.onSurface : Colors.onSurfaceVariant },
+                ]}
+              >
                 {label}
               </Text>
             </TouchableOpacity>
@@ -103,11 +153,8 @@ function CustomTabBar({ state, descriptors, navigation }) {
 export default function TabLayout() {
   return (
     <Tabs
-      tabBar={(props) => <CustomTabBar {...props} />}
-      screenOptions={{
-        headerShown: false,
-        tabBarHideOnKeyboard: true,
-      }}
+      tabBar={(props) => <CustomTabBar {...(props as unknown as TabBarProps)} />}
+      screenOptions={{ headerShown: false, tabBarHideOnKeyboard: true }}
     >
       <Tabs.Screen name="index" options={{ title: 'Home' }} />
       <Tabs.Screen name="expenses" options={{ title: 'Spend' }} />
@@ -124,71 +171,49 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: 'transparent',
+    paddingTop: 10,
   },
-  blurBackground: {
+  barSurface: {
     ...StyleSheet.absoluteFillObject,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.1)',
-    backgroundColor: 'rgba(15, 23, 42, 0.85)',
+    backgroundColor: Colors.surfaceContainer,
+    borderTopWidth: 2,
+    borderTopColor: Colors.outline,
   },
   tabItemsContainer: {
     flexDirection: 'row',
-    height: 80,
-    alignItems: 'center',
+    alignItems: 'flex-end',
     justifyContent: 'space-around',
-    paddingTop: 8,
+    paddingHorizontal: 8,
   },
-  tabItem: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-  },
+  tabItem: { alignItems: 'center', flex: 1, paddingVertical: 4 },
   tabLabel: {
-    fontSize: 10,
+    ...Type.labelCaps,
     fontFamily: Fonts.plusBold,
-    fontWeight: '600',
-    marginTop: 2,
+    marginTop: 4,
   },
   activeDot: {
-    width: 4,
-    height: 4,
-    backgroundColor: '#44e2cd',
-    borderRadius: 2,
-    marginTop: 2,
+    width: 5,
+    height: 5,
+    borderRadius: 0,
+    backgroundColor: Colors.onSurface,
+    marginTop: 3,
   },
-  fabContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    position: 'relative',
-    top: -24,
-  },
+  fabContainer: { alignItems: 'center', flex: 1 },
   fabButton: {
-    width: 60,
-    height: 60,
-    borderRadius: 24,
-    backgroundColor: Colors.primary,
+    width: 56,
+    height: 56,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.4,
-    shadowRadius: 20,
-    elevation: 10,
-    borderWidth: 4,
-    borderColor: '#0b1326',
+    backgroundColor: Colors.primaryContainer,
+    borderWidth: 2,
+    borderColor: Colors.outline,
+    marginTop: -26,
   },
-  fabButtonActive: {
-    transform: [{ scale: 1.1 }],
-    shadowOpacity: 0.6,
-  },
+  fabButtonActive: { backgroundColor: Colors.secondaryContainer },
   fabLabel: {
-    fontSize: 10,
+    ...Type.labelCaps,
     fontFamily: Fonts.plusBold,
-    marginTop: 6,
     color: Colors.onSurfaceVariant,
+    marginTop: 4,
   },
 });

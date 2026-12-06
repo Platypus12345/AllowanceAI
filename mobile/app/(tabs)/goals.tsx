@@ -30,12 +30,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
-import { BlurView } from 'expo-blur';
 import { MaterialIcons } from '@expo/vector-icons';
 import { formatINR } from '@/src/lib/formatINR';
 import * as v2 from '@/src/api/v2Client';
 import { Colors, Fonts } from '@/constants/theme';
-import TopAppBar from '@/components/TopAppBar';
+import TopAppBar, { useTopBarHeight } from '@/components/TopAppBar';
 import SavingsGoals from '@/components/SavingsGoals';
 
 const CATEGORY_ICONS: Record<string, string> = {
@@ -80,6 +79,8 @@ function statusFor(percent: number): 'safe' | 'warning' | 'danger' {
 
 export default function GoalsScreen() {
   const tabBarHeight = useBottomTabBarHeight();
+  // Measured, not guessed: the bar is its content plus the status-bar inset.
+  const topBar = useTopBarHeight();
 
   const [rows, setRows] = useState<CategoryLimit[]>([]);
   const [loading, setLoading] = useState(true);
@@ -192,7 +193,7 @@ export default function GoalsScreen() {
   return (
     <SafeAreaView edges={['left', 'right']} style={{ flex: 1 }}>
       <TopAppBar />
-      <View style={{ flex: 1, paddingTop: 80 }}>
+      <View style={{ flex: 1, paddingTop: topBar }}>
         <View style={{ paddingHorizontal: 20, marginBottom: 16 }}>
           <Text style={{ fontSize: 24, fontFamily: Fonts.plusExtraBold, color: Colors.onSurface }}>
             Budgets &amp; goals
@@ -242,7 +243,7 @@ export default function GoalsScreen() {
                   onPress={() => openEditor(item)}
                   style={styles.goalCard}
                 >
-                  <BlurView intensity={20} tint="dark" style={styles.cardBlur}>
+                  <View style={styles.cardBlur}>
                     <View style={styles.cardHeader}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                         <View style={[styles.iconContainer, { backgroundColor: `${color}15` }]}>
@@ -288,7 +289,7 @@ export default function GoalsScreen() {
                         <Text style={[styles.percentageText, { color: statusColor }]}>{item.percentage}%</Text>
                       )}
                     </View>
-                  </BlurView>
+                  </View>
                 </TouchableOpacity>
               );
             })
@@ -336,7 +337,7 @@ export default function GoalsScreen() {
               style={styles.saveButton}
             >
               {saving ? (
-                <ActivityIndicator color="white" />
+                <ActivityIndicator color={Colors.onPrimary} />
               ) : (
                 <Text style={styles.saveButtonText}>Save Goal</Text>
               )}
@@ -364,16 +365,16 @@ const styles = StyleSheet.create({
   },
   sectionDivider: {
     height: 1,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: 'rgba(13,13,13,0.10)',
     marginTop: 8,
     marginBottom: 24,
   },
   goalCard: {
-    borderRadius: 32,
+    borderRadius: 0,
     overflow: 'hidden',
     marginBottom: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
+    borderWidth: 2,
+    borderColor: 'rgba(13,13,13,0.06)',
   },
   cardBlur: {
     padding: 20,
@@ -387,7 +388,7 @@ const styles = StyleSheet.create({
   iconContainer: {
     width: 48,
     height: 48,
-    borderRadius: 16,
+    borderRadius: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -427,21 +428,21 @@ const styles = StyleSheet.create({
   },
   progressBar: {
     height: 8,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 4,
+    backgroundColor: 'rgba(13,13,13,0.06)',
+    borderRadius: 0,
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
-    borderRadius: 4,
+    borderRadius: 0,
   },
   dashedBar: {
     height: '100%',
     width: '100%',
-    borderWidth: 1,
+    borderWidth: 2,
     borderStyle: 'dashed',
-    borderColor: 'rgba(255,255,255,0.2)',
-    borderRadius: 4,
+    borderColor: 'rgba(13,13,13,0.20)',
+    borderRadius: 0,
   },
   percentageText: {
     position: 'absolute',
@@ -453,16 +454,16 @@ const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: 'rgba(13,13,13,0.45)',
   },
   modalContent: {
-    backgroundColor: '#121212',
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
+    backgroundColor: Colors.surfaceContainer,
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
     padding: 24,
     paddingBottom: 40,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.1)',
+    borderTopColor: 'rgba(13,13,13,0.10)',
   },
   modalHeader: {
     flexDirection: 'row',
@@ -478,8 +479,8 @@ const styles = StyleSheet.create({
   closeButton: {
     width: 40,
     height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderRadius: 0,
+    backgroundColor: 'rgba(13,13,13,0.06)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -492,24 +493,24 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   textInput: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 16,
+    backgroundColor: 'rgba(13,13,13,0.06)',
+    borderRadius: 0,
     padding: 16,
     fontSize: 20,
     fontFamily: Fonts.spaceBold,
     color: Colors.onSurface,
     marginBottom: 24,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderWidth: 2,
+    borderColor: 'rgba(13,13,13,0.10)',
   },
   saveButton: {
     backgroundColor: Colors.primary,
-    borderRadius: 16,
+    borderRadius: 0,
     paddingVertical: 16,
     alignItems: 'center',
   },
   saveButtonText: {
-    color: 'white',
+    color: Colors.onPrimary,
     fontFamily: Fonts.plusBold,
     fontSize: 16,
   },

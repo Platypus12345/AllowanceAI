@@ -16,7 +16,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
-import { BlurView } from 'expo-blur';
 import { useSMS } from '@/src/context/SMSContext';
 import { formatINR } from '@/src/lib/formatINR';
 import { fetchGamificationStats, fetchUserProfile, putUserUpi } from '@/src/api/budgetClient';
@@ -25,12 +24,14 @@ import { useAuth } from '@/src/context/AuthContext';
 import { isValidUPI } from '@/src/utils/validation';
 import { useToast } from '@/src/context/ToastContext';
 import { Colors, Fonts } from '@/constants/theme';
-import TopAppBar from '@/components/TopAppBar';
+import TopAppBar, { useTopBarHeight } from '@/components/TopAppBar';
 import ShareMonth from '@/components/ShareMonth';
 
 export default function ProfileScreen() {
   const router = useRouter();
   const tabBarHeight = useBottomTabBarHeight();
+  // Measured, not guessed: the bar is its content plus the status-bar inset.
+  const topBar = useTopBarHeight();
   const { autoSmsEnabled, setAutoSmsEnabled } = useSMS();
   const { signOut } = useAuth();
   const [user, setUser] = useState<any>(null);
@@ -115,9 +116,9 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView edges={['left', 'right']} style={{ flex: 1 }}>
-      <TopAppBar userName={user?.name || 'User'} level={level} />
+      <TopAppBar />
       <ScrollView
-        style={{ flex: 1, paddingTop: 80 }}
+        style={{ flex: 1, paddingTop: topBar }}
         contentContainerStyle={{ paddingBottom: tabBarHeight + 100 }}
         showsVerticalScrollIndicator={false}
       >
@@ -143,7 +144,7 @@ export default function ProfileScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>Account Settings</Text>
           <View style={styles.card}>
-            <BlurView intensity={10} tint="dark" style={styles.cardBlur}>
+            <View style={styles.cardBlur}>
               <TouchableOpacity
                 style={styles.menuItem}
                 onPress={() => {
@@ -169,7 +170,7 @@ export default function ProfileScreen() {
               {editingAllowance && (
                 <View style={{ padding: 12 }}>
                   <TextInput
-                    style={{ color: 'white', fontFamily: Fonts.plus, backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 12, padding: 12, marginBottom: 8 }}
+                    style={{ color: Colors.onPrimary, fontFamily: Fonts.plus, backgroundColor: 'rgba(13,13,13,0.06)', borderRadius: 0, padding: 12, marginBottom: 8 }}
                     placeholder="12000"
                     placeholderTextColor={Colors.onSurfaceVariant}
                     value={allowanceDraft}
@@ -180,13 +181,13 @@ export default function ProfileScreen() {
                   <View style={{ flexDirection: 'row', gap: 8 }}>
                     <TouchableOpacity
                       disabled={savingAllowance}
-                      style={{ flex: 1, backgroundColor: Colors.primary, padding: 12, borderRadius: 12, alignItems: 'center', opacity: savingAllowance ? 0.6 : 1 }}
+                      style={{ flex: 1, backgroundColor: Colors.primary, padding: 12, borderRadius: 0, alignItems: 'center', opacity: savingAllowance ? 0.6 : 1 }}
                       onPress={() => void saveAllowance()}
                     >
                       {savingAllowance ? (
-                        <ActivityIndicator color="white" size="small" />
+                        <ActivityIndicator color={Colors.onPrimary} size="small" />
                       ) : (
-                        <Text style={{ color: 'white', fontFamily: Fonts.plusBold }}>Save</Text>
+                        <Text style={{ color: Colors.onPrimary, fontFamily: Fonts.plusBold }}>Save</Text>
                       )}
                     </TouchableOpacity>
                     <TouchableOpacity style={{ padding: 12 }} onPress={() => setEditingAllowance(false)}>
@@ -195,62 +196,14 @@ export default function ProfileScreen() {
                   </View>
                 </View>
               )}
-
-              <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/jars')}>
-                <View style={[styles.menuIcon, { backgroundColor: `${Colors.secondary}20` }]}>
-                  <MaterialIcons name="savings" color={Colors.secondary} size={20} />
-                </View>
-                <Text style={styles.menuTitle}>Savings Jars</Text>
-                <MaterialIcons name="chevron-right" color={Colors.onSurfaceVariant} size={20} />
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/wishlist')}>
-                <View style={[styles.menuIcon, { backgroundColor: `${Colors.tertiary}20` }]}>
-                  <MaterialIcons name="star" color={Colors.tertiary} size={20} />
-                </View>
-                <Text style={styles.menuTitle}>Wishlist</Text>
-                <MaterialIcons name="chevron-right" color={Colors.onSurfaceVariant} size={20} />
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/splits')}>
-                <View style={[styles.menuIcon, { backgroundColor: `${Colors.primary}20` }]}>
-                  <MaterialIcons name="groups" color={Colors.primary} size={20} />
-                </View>
-                <Text style={styles.menuTitle}>Split Expenses</Text>
-                <MaterialIcons name="chevron-right" color={Colors.onSurfaceVariant} size={20} />
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/request-money')}>
-                <View style={[styles.menuIcon, { backgroundColor: `${Colors.secondary}20` }]}>
-                  <MaterialIcons name="add-card" color={Colors.secondary} size={20} />
-                </View>
-                <Text style={styles.menuTitle}>Request Allowance</Text>
-                <MaterialIcons name="chevron-right" color={Colors.onSurfaceVariant} size={20} />
-              </TouchableOpacity>
-              
-              <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/report')}>
-                <View style={[styles.menuIcon, { backgroundColor: `${Colors.tertiary}20` }]}>
-                  <MaterialIcons name="assignment" color={Colors.tertiary} size={20} />
-                </View>
-                <Text style={styles.menuTitle}>Monthly Report</Text>
-                <MaterialIcons name="chevron-right" color={Colors.onSurfaceVariant} size={20} />
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/wrapped')}>
-                <View style={[styles.menuIcon, { backgroundColor: `${Colors.primary}20` }]}>
-                  <MaterialIcons name="redeem" color={Colors.primary} size={20} />
-                </View>
-                <Text style={styles.menuTitle}>Past Wrappeds</Text>
-                <MaterialIcons name="chevron-right" color={Colors.onSurfaceVariant} size={20} />
-              </TouchableOpacity>
-            </BlurView>
+            </View>
           </View>
         </View>
 
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>Payment Details</Text>
           <View style={styles.card}>
-            <BlurView intensity={10} tint="dark" style={styles.cardBlur}>
+            <View style={styles.cardBlur}>
               <TouchableOpacity style={styles.menuItem} onPress={() => setEditingUpi(true)}>
                 <View style={[styles.menuIcon, { backgroundColor: `${Colors.secondary}20` }]}>
                   <MaterialIcons name="contactless" color={Colors.secondary} size={20} />
@@ -264,7 +217,7 @@ export default function ProfileScreen() {
               {editingUpi && (
                 <View style={{ padding: 12 }}>
                   <TextInput
-                    style={{ color: 'white', fontFamily: Fonts.plus, backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 12, padding: 12, marginBottom: 8 }}
+                    style={{ color: Colors.onPrimary, fontFamily: Fonts.plus, backgroundColor: 'rgba(13,13,13,0.06)', borderRadius: 0, padding: 12, marginBottom: 8 }}
                     placeholder="yourname@okicici"
                     placeholderTextColor={Colors.onSurfaceVariant}
                     value={upiId}
@@ -272,7 +225,7 @@ export default function ProfileScreen() {
                     autoCapitalize="none"
                   />
                   <TextInput
-                    style={{ color: 'white', fontFamily: Fonts.plus, backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 12, padding: 12, marginBottom: 8 }}
+                    style={{ color: Colors.onPrimary, fontFamily: Fonts.plus, backgroundColor: 'rgba(13,13,13,0.06)', borderRadius: 0, padding: 12, marginBottom: 8 }}
                     placeholder="Display name"
                     placeholderTextColor={Colors.onSurfaceVariant}
                     value={upiName}
@@ -280,7 +233,7 @@ export default function ProfileScreen() {
                   />
                   <View style={{ flexDirection: 'row', gap: 8 }}>
                     <TouchableOpacity
-                      style={{ flex: 1, backgroundColor: Colors.primary, padding: 12, borderRadius: 12, alignItems: 'center' }}
+                      style={{ flex: 1, backgroundColor: Colors.primary, padding: 12, borderRadius: 0, alignItems: 'center' }}
                       onPress={async () => {
                         if (!isValidUPI(upiId)) {
                           toast({ message: 'Invalid UPI format', type: 'warning' });
@@ -296,7 +249,7 @@ export default function ProfileScreen() {
                         }
                       }}
                     >
-                      <Text style={{ color: 'white', fontFamily: Fonts.plusBold }}>Save</Text>
+                      <Text style={{ color: Colors.onPrimary, fontFamily: Fonts.plusBold }}>Save</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={{ padding: 12 }} onPress={() => setEditingUpi(false)}>
                       <Text style={{ color: Colors.onSurfaceVariant, fontFamily: Fonts.plusBold }}>Cancel</Text>
@@ -304,7 +257,7 @@ export default function ProfileScreen() {
                   </View>
                 </View>
               )}
-            </BlurView>
+            </View>
           </View>
         </View>
 
@@ -312,7 +265,7 @@ export default function ProfileScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>App Settings</Text>
           <View style={styles.card}>
-            <BlurView intensity={10} tint="dark" style={styles.cardBlur}>
+            <View style={styles.cardBlur}>
               {Platform.OS === 'android' && (
                 <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/sms-sync')}>
                   <View style={[styles.menuIcon, { backgroundColor: `${Colors.primaryContainer}20` }]}>
@@ -325,14 +278,6 @@ export default function ProfileScreen() {
                   <MaterialIcons name="chevron-right" color={Colors.onSurfaceVariant} size={20} />
                 </TouchableOpacity>
               )}
-              
-              <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/ai-personality')}>
-                <View style={[styles.menuIcon, { backgroundColor: `${Colors.secondary}20` }]}>
-                  <MaterialIcons name="psychology" color={Colors.secondary} size={20} />
-                </View>
-                <Text style={styles.menuTitle}>AI Personality Settings</Text>
-                <MaterialIcons name="chevron-right" color={Colors.onSurfaceVariant} size={20} />
-              </TouchableOpacity>
 
               <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/help')}>
                 <View style={[styles.menuIcon, { backgroundColor: `${Colors.primary}20` }]}>
@@ -341,7 +286,7 @@ export default function ProfileScreen() {
                 <Text style={styles.menuTitle}>Help & Support</Text>
                 <MaterialIcons name="chevron-right" color={Colors.onSurfaceVariant} size={20} />
               </TouchableOpacity>
-            </BlurView>
+            </View>
           </View>
         </View>
 
@@ -375,7 +320,7 @@ const styles = StyleSheet.create({
   avatarContainer: {
     width: 100,
     height: 100,
-    borderRadius: 40,
+    borderRadius: 0,
     backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
@@ -390,7 +335,7 @@ const styles = StyleSheet.create({
   avatarText: {
     fontSize: 40,
     fontFamily: Fonts.plusExtraBold,
-    color: 'white',
+    color: Colors.onPrimary,
   },
   tierPill: {
     position: 'absolute',
@@ -398,12 +343,12 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.secondary,
     paddingHorizontal: 12,
     paddingVertical: 4,
-    borderRadius: 12,
+    borderRadius: 0,
     borderWidth: 3,
     borderColor: Colors.background,
   },
   tierText: {
-    color: 'white',
+    color: Colors.onPrimary,
     fontSize: 10,
     fontFamily: Fonts.plusBold,
     letterSpacing: 1,
@@ -433,10 +378,10 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   card: {
-    borderRadius: 24,
+    borderRadius: 0,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
+    borderWidth: 2,
+    borderColor: 'rgba(13,13,13,0.06)',
   },
   cardBlur: {
     padding: 8,
@@ -449,7 +394,7 @@ const styles = StyleSheet.create({
   menuIcon: {
     width: 44,
     height: 44,
-    borderRadius: 14,
+    borderRadius: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -480,9 +425,9 @@ const styles = StyleSheet.create({
     marginHorizontal: 20,
     marginTop: 12,
     paddingVertical: 18,
-    borderRadius: 20,
+    borderRadius: 0,
     backgroundColor: 'rgba(255, 128, 128, 0.05)',
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: 'rgba(255, 128, 128, 0.1)',
   },
   logoutText: {

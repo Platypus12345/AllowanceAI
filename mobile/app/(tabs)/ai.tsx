@@ -25,12 +25,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
-import { BlurView } from 'expo-blur';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as v2 from '@/src/api/v2Client';
 import type { AssistantCitation } from '@/src/api/v2Client';
 import { Colors, Fonts } from '@/constants/theme';
-import TopAppBar from '@/components/TopAppBar';
+import TopAppBar, { useTopBarHeight } from '@/components/TopAppBar';
 
 type Msg = {
   id: string;
@@ -50,6 +49,8 @@ const QUICK_PROMPTS = [
 
 export default function AIScreen() {
   const tabBarHeight = useBottomTabBarHeight();
+  // Measured, not guessed: the bar is its content plus the status-bar inset.
+  const topBar = useTopBarHeight();
   const scrollViewRef = useRef<ScrollView>(null);
   const [messages, setMessages] = useState<Msg[]>([
     {
@@ -123,7 +124,7 @@ export default function AIScreen() {
   return (
     <SafeAreaView edges={['left', 'right']} style={{ flex: 1 }}>
       <TopAppBar />
-      <View style={{ flex: 1, paddingTop: 80 }}>
+      <View style={{ flex: 1, paddingTop: topBar }}>
         {/* Chat Header */}
         <View style={styles.chatHeader}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -183,8 +184,8 @@ export default function AIScreen() {
                   style={[
                     styles.messageBubble,
                     msg.role === 'user'
-                      ? { backgroundColor: `${Colors.primary}20`, borderBottomRightRadius: 4 }
-                      : { backgroundColor: `${Colors.secondary}15`, borderBottomLeftRadius: 4 }
+                      ? { backgroundColor: `${Colors.primary}20`, borderBottomRightRadius: 0 }
+                      : { backgroundColor: `${Colors.secondary}15`, borderBottomLeftRadius: 0 }
                   ]}
                 >
                   {/* Above the answer, never instead of it. A figure the model
@@ -249,7 +250,7 @@ export default function AIScreen() {
             </ScrollView>
 
             <View style={styles.inputContainer}>
-              <BlurView intensity={20} tint="dark" style={styles.inputBlur}>
+              <View style={styles.inputBlur}>
                 <TextInput
                   value={input}
                   onChangeText={setInput}
@@ -270,9 +271,9 @@ export default function AIScreen() {
                     },
                   ]}
                 >
-                  <MaterialIcons name="send" size={20} color="white" />
+                  <MaterialIcons name="send" size={20} color={Colors.onPrimary} />
                 </TouchableOpacity>
-              </BlurView>
+              </View>
             </View>
           </View>
         </KeyboardAvoidingView>
@@ -286,12 +287,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 16,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.05)',
+    borderBottomColor: 'rgba(13,13,13,0.06)',
   },
   aiAvatar: {
     width: 40,
     height: 40,
-    borderRadius: 14,
+    borderRadius: 0,
     backgroundColor: 'rgba(128, 131, 255, 0.15)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -303,7 +304,7 @@ const styles = StyleSheet.create({
     right: -2,
     width: 12,
     height: 12,
-    borderRadius: 6,
+    borderRadius: 0,
     backgroundColor: Colors.secondary,
     borderWidth: 2,
     borderColor: Colors.background,
@@ -329,7 +330,7 @@ const styles = StyleSheet.create({
   msgAvatar: {
     width: 32,
     height: 32,
-    borderRadius: 10,
+    borderRadius: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -337,9 +338,9 @@ const styles = StyleSheet.create({
     maxWidth: '75%',
     paddingHorizontal: 16,
     paddingVertical: 12,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
+    borderRadius: 0,
+    borderWidth: 2,
+    borderColor: 'rgba(13,13,13,0.06)',
   },
   ungroundedNotice: {
     flexDirection: 'row',
@@ -348,7 +349,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     paddingBottom: 8,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.1)',
+    borderBottomColor: 'rgba(13,13,13,0.10)',
   },
   ungroundedText: {
     flex: 1,
@@ -361,7 +362,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.1)',
+    borderTopColor: 'rgba(13,13,13,0.10)',
   },
   citationsLabel: {
     fontSize: 10,
@@ -396,9 +397,9 @@ const styles = StyleSheet.create({
   quickPrompt: {
     paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: 16,
+    borderRadius: 0,
     backgroundColor: 'rgba(68, 226, 205, 0.1)',
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: 'rgba(68, 226, 205, 0.2)',
   },
   quickPromptText: {
@@ -407,10 +408,10 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   inputContainer: {
-    borderRadius: 24,
+    borderRadius: 0,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderWidth: 2,
+    borderColor: 'rgba(13,13,13,0.10)',
   },
   inputBlur: {
     flexDirection: 'row',
@@ -429,7 +430,7 @@ const styles = StyleSheet.create({
   sendButton: {
     width: 44,
     height: 44,
-    borderRadius: 16,
+    borderRadius: 0,
     backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',

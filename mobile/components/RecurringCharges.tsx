@@ -12,7 +12,6 @@
 
 import { useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator, StyleSheet } from 'react-native';
-import { BlurView } from 'expo-blur';
 import { MaterialIcons } from '@expo/vector-icons';
 import { formatINR } from '@/src/lib/formatINR';
 import * as v2 from '@/src/api/v2Client';
@@ -66,7 +65,7 @@ export default function RecurringCharges() {
       </View>
 
       <View style={styles.container}>
-        <BlurView intensity={20} tint="dark" style={styles.blur}>
+        <View style={styles.blur}>
           {loading ? (
             <ActivityIndicator color={Colors.primary} style={{ marginVertical: 16 }} />
           ) : !data || data.charges.length === 0 ? (
@@ -103,7 +102,7 @@ export default function RecurringCharges() {
               </View>
             ))
           )}
-        </BlurView>
+        </View>
       </View>
     </View>
   );
@@ -119,10 +118,10 @@ const styles = StyleSheet.create({
   title: { fontSize: 18, fontFamily: Fonts.plusExtraBold, color: Colors.onSurface },
   total: { fontSize: 14, fontFamily: Fonts.spaceBold, color: Colors.tertiary },
   container: {
-    borderRadius: 28,
+    borderRadius: 0,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
+    borderWidth: 2,
+    borderColor: Colors.outline,
   },
   blur: { padding: 16 },
   emptyText: {
@@ -134,14 +133,14 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  rowDivider: { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.05)' },
+  rowDivider: { borderTopWidth: 2, borderTopColor: Colors.outline },
   iconBox: {
     width: 36,
     height: 36,
-    borderRadius: 12,
+    borderRadius: 0,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: 'rgba(13,13,13,0.06)',
   },
   label: { fontSize: 14, fontFamily: Fonts.plusBold, color: Colors.onSurface },
   meta: { fontSize: 11, fontFamily: Fonts.plus, color: Colors.onSurfaceVariant, marginTop: 2 },

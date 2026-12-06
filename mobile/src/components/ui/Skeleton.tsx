@@ -25,7 +25,7 @@ export function Skeleton({ width = '100%', height = 16, borderRadius = 12, style
   return (
     <Animated.View
       style={[
-        { width: width as ViewStyle['width'], height, borderRadius, backgroundColor: 'rgba(255,255,255,0.08)', opacity },
+        { width: width as ViewStyle['width'], height, borderRadius, backgroundColor: 'rgba(13,13,13,0.10)', opacity },
         style,
       ]}
     />
@@ -81,26 +81,26 @@ export function GoalCardSkeleton() {
 const styles = StyleSheet.create({
   statCard: {
     padding: 16,
-    borderRadius: 24,
+    borderRadius: 0,
     backgroundColor: 'rgba(45, 52, 73, 0.35)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderWidth: 2,
+    borderColor: 'rgba(13,13,13,0.10)',
     marginBottom: 12,
   },
   expenseRow: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: 16,
-    borderRadius: 16,
+    borderRadius: 0,
     backgroundColor: 'rgba(45, 52, 73, 0.35)',
     marginBottom: 8,
   },
   chartCard: {
     padding: 24,
-    borderRadius: 32,
+    borderRadius: 0,
     backgroundColor: 'rgba(45, 52, 73, 0.35)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderWidth: 2,
+    borderColor: 'rgba(13,13,13,0.10)',
   },
   chartBars: {
     flexDirection: 'row',
@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
   },
   goalCard: {
     padding: 24,
-    borderRadius: 32,
+    borderRadius: 0,
     backgroundColor: 'rgba(45, 52, 73, 0.35)',
     marginBottom: 16,
   },

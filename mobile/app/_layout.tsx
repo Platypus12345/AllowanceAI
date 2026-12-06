@@ -1,4 +1,4 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
+import { DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import 'react-native-reanimated';
@@ -17,7 +17,30 @@ import {
   SpaceGrotesk_600SemiBold,
   SpaceGrotesk_700Bold
 } from '@expo-google-fonts/space-grotesk';
+import { Archivo_900Black } from '@expo-google-fonts/archivo';
+import { Colors } from '@/constants/theme';
 import * as SplashScreen from 'expo-splash-screen';
+
+/**
+ * Navigation chrome, pinned to the paper palette.
+ *
+ * AllowanceAI is light at every hour: there is one set of design tokens and no dark
+ * variant of them. Following the device's colour scheme meant a phone in dark mode got
+ * react-navigation's DarkTheme — near-black card and background colours painted behind
+ * a paper-coloured app, visible as dark flashes during every screen transition and a
+ * dark strip under the tab bar.
+ */
+const APP_NAV_THEME = {
+  ...DefaultTheme,
+  colors: {
+    ...DefaultTheme.colors,
+    background: Colors.background,
+    card: Colors.surfaceContainer,
+    text: Colors.onSurface,
+    border: Colors.outline,
+    primary: Colors.onSurface,
+  },
+};
 import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useRouter, useSegments } from 'expo-router';
@@ -109,6 +132,8 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 }
 
 export default function RootLayout() {
+  // Read but no longer used to pick a theme — see APP_NAV_THEME. Kept because other
+  // code in this file still branches on it.
   const colorScheme = useColorScheme();
 
   const [fontsLoaded] = useFonts({
@@ -120,6 +145,8 @@ export default function RootLayout() {
     SpaceGrotesk_500Medium,
     SpaceGrotesk_600SemiBold,
     SpaceGrotesk_700Bold,
+    // The web's --font-display. Headings in anything else read as a different product.
+    Archivo_900Black,
   });
 
   useEffect(() => {
@@ -143,8 +170,12 @@ export default function RootLayout() {
         <AuthGate>
         <SMSProvider>
           <ToastProvider>
-          <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-            <View style={{ flex: 1, backgroundColor: 'transparent' }}>
+          <ThemeProvider value={APP_NAV_THEME}>
+            {/* The one place the page colour is decided. This was 'transparent' and
+                relied on AmbientBackground painting underneath; that component now
+                returns null (neo-brutalism has no glow), so without this the app
+                falls through to the platform default white instead of paper. */}
+            <View style={{ flex: 1, backgroundColor: Colors.background }}>
               <AmbientBackground />
               <Stack
                 screenOptions={{
@@ -153,7 +184,6 @@ export default function RootLayout() {
                 }}
               >
                 <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
                 <Stack.Screen name="sms-log" options={{ headerShown: false }} />
                 <Stack.Screen name="ai-personality" options={{ headerShown: false }} />
                 <Stack.Screen name="help" options={{ headerShown: false }} />
@@ -174,7 +204,7 @@ export default function RootLayout() {
                 <Stack.Screen name="wrapped" options={{ headerShown: false }} />
               </Stack>
             </View>
-            <StatusBar style="auto" />
+            <StatusBar style="dark" backgroundColor={Colors.background} />
           </ThemeProvider>
           </ToastProvider>
         </SMSProvider>

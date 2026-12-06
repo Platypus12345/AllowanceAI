@@ -24,7 +24,6 @@ import {
   StyleSheet,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { BlurView } from 'expo-blur';
 import { formatINR } from '@/src/lib/formatINR';
 import * as v2 from '@/src/api/v2Client';
 import { Colors, Fonts } from '@/constants/theme';
@@ -214,7 +213,7 @@ export default function SavingsGoals() {
 
           return (
             <View key={goal.id} style={styles.card}>
-              <BlurView intensity={20} tint="dark" style={styles.cardBlur}>
+              <View style={styles.cardBlur}>
                 <View style={styles.cardHeader}>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.goalTitle}>{goal.title}</Text>
@@ -268,7 +267,7 @@ export default function SavingsGoals() {
                     accessibilityRole="button"
                     accessibilityLabel={`Add money to ${goal.title}`}
                   >
-                    <MaterialIcons name="savings" size={16} color="white" />
+                    <MaterialIcons name="savings" size={16} color={Colors.onPrimary} />
                     <Text style={styles.actionPrimaryText}>Add money</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
@@ -285,7 +284,7 @@ export default function SavingsGoals() {
                     <Text style={styles.actionGhostText}>Take out</Text>
                   </TouchableOpacity>
                 </View>
-              </BlurView>
+              </View>
             </View>
           );
         })
@@ -335,7 +334,7 @@ export default function SavingsGoals() {
 
             <TouchableOpacity disabled={busy} onPress={submit} style={styles.saveButton}>
               {busy ? (
-                <ActivityIndicator color="white" />
+                <ActivityIndicator color={Colors.onPrimary} />
               ) : (
                 <Text style={styles.saveButtonText}>
                   {mode?.kind === 'create'
@@ -374,8 +373,8 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingVertical: 6,
     paddingHorizontal: 12,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderRadius: 0,
+    backgroundColor: 'rgba(13,13,13,0.06)',
   },
   newButtonText: { fontSize: 13, fontFamily: Fonts.plusBold, color: Colors.primary },
   errorText: { color: Colors.error, fontFamily: Fonts.plus, marginVertical: 20 },
@@ -386,11 +385,11 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   card: {
-    borderRadius: 32,
+    borderRadius: 0,
     overflow: 'hidden',
     marginBottom: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
+    borderWidth: 2,
+    borderColor: Colors.outline,
   },
   cardBlur: { padding: 20 },
   cardHeader: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 16 },
@@ -407,7 +406,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: 'rgba(13,13,13,0.06)',
   },
   statsRow: {
     flexDirection: 'row',
@@ -426,11 +425,11 @@ const styles = StyleSheet.create({
   statValue: { fontSize: 18, fontFamily: Fonts.spaceBold, color: Colors.onSurface },
   progressBar: {
     height: 8,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 4,
+    backgroundColor: 'rgba(13,13,13,0.06)',
+    borderRadius: 0,
     overflow: 'hidden',
   },
-  progressFill: { height: '100%', borderRadius: 4 },
+  progressFill: { height: '100%', borderRadius: 0 },
   percentText: {
     fontSize: 12,
     fontFamily: Fonts.spaceBold,
@@ -445,24 +444,24 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 12,
-    borderRadius: 16,
+    borderRadius: 0,
   },
   actionPrimary: { flex: 1, backgroundColor: Colors.primary },
-  actionPrimaryText: { color: 'white', fontFamily: Fonts.plusBold, fontSize: 14 },
+  actionPrimaryText: { color: Colors.onPrimary, fontFamily: Fonts.plusBold, fontSize: 14 },
   actionGhost: {
     paddingHorizontal: 18,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: 'rgba(13,13,13,0.06)',
   },
   actionGhostText: { color: Colors.onSurface, fontFamily: Fonts.plusBold, fontSize: 14 },
   modalOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.6)' },
   modalContent: {
-    backgroundColor: '#121212',
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
+    backgroundColor: Colors.surfaceContainer,
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
     padding: 24,
     paddingBottom: 40,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.1)',
+    borderTopWidth: 2,
+    borderTopColor: Colors.outline,
   },
   modalHeader: {
     flexDirection: 'row',
@@ -474,8 +473,8 @@ const styles = StyleSheet.create({
   closeButton: {
     width: 40,
     height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderRadius: 0,
+    backgroundColor: 'rgba(13,13,13,0.06)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -488,23 +487,23 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   textInput: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 16,
+    backgroundColor: 'rgba(13,13,13,0.06)',
+    borderRadius: 0,
     padding: 16,
     fontSize: 20,
     fontFamily: Fonts.spaceBold,
     color: Colors.onSurface,
     marginBottom: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderWidth: 2,
+    borderColor: Colors.outline,
   },
   formError: { color: Colors.error, fontFamily: Fonts.plus, fontSize: 13, marginBottom: 12 },
   saveButton: {
     backgroundColor: Colors.primary,
-    borderRadius: 16,
+    borderRadius: 0,
     paddingVertical: 16,
     alignItems: 'center',
     marginTop: 4,
   },
-  saveButtonText: { color: 'white', fontFamily: Fonts.plusBold, fontSize: 16 },
+  saveButtonText: { color: Colors.onPrimary, fontFamily: Fonts.plusBold, fontSize: 16 },
 });

@@ -20,7 +20,6 @@ import {
   Alert,
   StyleSheet,
 } from 'react-native';
-import { BlurView } from 'expo-blur';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as v2 from '@/src/api/v2Client';
 import { Colors, Fonts } from '@/constants/theme';
@@ -150,7 +149,7 @@ export default function ShareMonth() {
       </Text>
 
       <View style={styles.container}>
-        <BlurView intensity={20} tint="dark" style={styles.blur}>
+        <View style={styles.blur}>
           {loading ? (
             <ActivityIndicator color={Colors.primary} style={{ marginVertical: 12 }} />
           ) : (
@@ -163,10 +162,10 @@ export default function ShareMonth() {
                 accessibilityLabel={`Share ${monthLabel(month)}`}
               >
                 {creating ? (
-                  <ActivityIndicator color="white" />
+                  <ActivityIndicator color={Colors.onPrimary} />
                 ) : (
                   <>
-                    <MaterialIcons name="ios-share" size={16} color="white" />
+                    <MaterialIcons name="ios-share" size={16} color={Colors.onPrimary} />
                     <Text style={styles.primaryButtonText}>Share {monthLabel(month)}</Text>
                   </>
                 )}
@@ -218,7 +217,7 @@ export default function ShareMonth() {
               ) : null}
             </>
           )}
-        </BlurView>
+        </View>
       </View>
     </View>
   );
@@ -235,10 +234,10 @@ const styles = StyleSheet.create({
     lineHeight: 17,
   },
   container: {
-    borderRadius: 28,
+    borderRadius: 0,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
+    borderWidth: 2,
+    borderColor: Colors.outline,
   },
   blur: { padding: 16 },
   primaryButton: {
@@ -247,17 +246,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     backgroundColor: Colors.primary,
-    borderRadius: 16,
+    borderRadius: 0,
     paddingVertical: 14,
   },
-  primaryButtonText: { color: 'white', fontFamily: Fonts.plusBold, fontSize: 14 },
+  primaryButtonText: { color: Colors.onPrimary, fontFamily: Fonts.plusBold, fontSize: 14 },
   freshBox: {
     marginTop: 16,
     padding: 14,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderRadius: 0,
+    backgroundColor: 'rgba(13,13,13,0.04)',
+    borderWidth: 2,
+    borderColor: Colors.outline,
   },
   freshLabel: {
     fontSize: 10,
@@ -274,8 +273,8 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 8,
     paddingHorizontal: 14,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderRadius: 0,
+    backgroundColor: 'rgba(13,13,13,0.06)',
   },
   ghostButtonText: { color: Colors.onSurface, fontFamily: Fonts.plusBold, fontSize: 12 },
   warnText: {
@@ -297,11 +296,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 10,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.05)',
+    borderTopWidth: 2,
+    borderTopColor: Colors.outline,
   },
   linkMonth: { fontSize: 14, fontFamily: Fonts.plusBold, color: Colors.onSurface },
   linkMeta: { fontSize: 11, fontFamily: Fonts.plus, color: Colors.onSurfaceVariant, marginTop: 2 },
-  revokeButton: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.06)' },
+  revokeButton: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 0, backgroundColor: 'rgba(13,13,13,0.06)' },
   revokeText: { fontSize: 12, fontFamily: Fonts.plusBold, color: Colors.error },
 });

@@ -3,7 +3,6 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch, Platform,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
-import { BlurView } from 'expo-blur';
 import { Colors, Fonts } from '@/constants/theme';
 import { useSMS } from '@/src/context/SMSContext';
 import { parseSMS } from '@/src/services/smsParser';
@@ -107,7 +106,7 @@ export default function SMSSyncScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <MaterialIcons name="chevron-left" color="white" size={32} />
+          <MaterialIcons name="chevron-left" color={Colors.onPrimary} size={32} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>SMS Tracking Sync</Text>
       </View>
@@ -116,14 +115,14 @@ export default function SMSSyncScreen() {
         <View style={styles.hero}>
            <View style={styles.heroCircle}>
               <View style={styles.blob} />
-              <BlurView intensity={20} tint="dark" style={styles.heroBlur}>
+              <View style={styles.heroBlur}>
                  <MaterialIcons name="message" size={72} color={Colors.primaryContainer} />
                  <View style={styles.settingsBadge}>
-                    <BlurView intensity={30} tint="dark" style={styles.badgeBlur}>
+                    <View style={styles.badgeBlur}>
                        <MaterialIcons name="settings" size={20} color={Colors.secondary} />
-                    </BlurView>
+                    </View>
                  </View>
-              </BlurView>
+              </View>
            </View>
            <Text style={styles.heroTitle}>SMS Tracking Sync</Text>
            <Text style={styles.heroSub}>
@@ -132,7 +131,7 @@ export default function SMSSyncScreen() {
         </View>
 
         <View style={styles.toggleCard}>
-           <BlurView intensity={15} tint="dark" style={styles.toggleBlur}>
+           <View style={styles.toggleBlur}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.toggleTitle}>Enable SMS Tracking</Text>
                 <Text style={styles.toggleLabel}>REAL-TIME SYNC</Text>
@@ -140,10 +139,10 @@ export default function SMSSyncScreen() {
               <Switch
                 value={autoSmsEnabled}
                 onValueChange={setAutoSmsEnabled}
-                trackColor={{ false: 'rgba(255,255,255,0.1)', true: Colors.primaryContainer }}
+                trackColor={{ false: 'rgba(13,13,13,0.10)', true: Colors.primaryContainer }}
                 thumbColor="white"
               />
-           </BlurView>
+           </View>
         </View>
 
         <View style={styles.section}>
@@ -151,7 +150,7 @@ export default function SMSSyncScreen() {
           <View style={styles.channelList}>
             {channels.map((channel, idx) => (
               <TouchableOpacity key={idx} style={styles.channelRow} activeOpacity={0.7}>
-                <BlurView intensity={10} tint="dark" style={styles.channelBlur}>
+                <View style={styles.channelBlur}>
                   <View style={styles.channelIcon}>
                     <MaterialIcons name={channel.icon as any} size={24} color={Colors.secondary} />
                   </View>
@@ -164,7 +163,7 @@ export default function SMSSyncScreen() {
                     size={24} 
                     color={channel.active ? Colors.primaryContainer : '#475569'} 
                   />
-                </BlurView>
+                </View>
               </TouchableOpacity>
             ))}
           </View>
@@ -175,7 +174,7 @@ export default function SMSSyncScreen() {
           onPress={handleTestSync}
           disabled={testing}
         >
-          <MaterialIcons name="sync" size={24} color="white" style={testing && styles.spinning} />
+          <MaterialIcons name="sync" size={24} color={Colors.onPrimary} style={testing && styles.spinning} />
           <Text style={styles.testButtonText}>{testing ? 'Syncing...' : 'Test Sync'}</Text>
         </TouchableOpacity>
 
@@ -189,17 +188,17 @@ export default function SMSSyncScreen() {
                 activeOpacity={0.7}
                 onPress={() => handleTestParse(test)}
               >
-                <BlurView intensity={10} tint="dark" style={styles.testParseBlur}>
+                <View style={styles.testParseBlur}>
                   <Text style={styles.channelName}>{test.label}</Text>
                   <Text style={styles.testParseArrow}>Test →</Text>
-                </BlurView>
+                </View>
               </TouchableOpacity>
             ))}
           </View>
         )}
 
         <View style={styles.privacyCard}>
-           <BlurView intensity={20} tint="dark" style={styles.privacyBlur}>
+           <View style={styles.privacyBlur}>
               <View style={styles.privacyHeader}>
                 <MaterialIcons name="security" size={20} color={Colors.secondary} />
                 <Text style={styles.privacyTitle}>Privacy Guarantee</Text>
@@ -207,7 +206,7 @@ export default function SMSSyncScreen() {
               <Text style={styles.privacyText}>
                 We only read transaction amounts and merchants. Your personal chats and OTPs are safe and never leave your device.
               </Text>
-           </BlurView>
+           </View>
         </View>
       </ScrollView>
 
@@ -245,7 +244,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 24,
     fontFamily: Fonts.plusExtraBold,
-    color: 'white',
+    color: Colors.onPrimary,
   },
   scrollContent: {
     paddingBottom: 40,
@@ -276,7 +275,7 @@ const styles = StyleSheet.create({
     borderRadius: 80,
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: 'rgba(128,131,255,0.2)',
     overflow: 'hidden',
   },
@@ -286,9 +285,9 @@ const styles = StyleSheet.create({
     right: 8,
     width: 44,
     height: 44,
-    borderRadius: 14,
+    borderRadius: 0,
     overflow: 'hidden',
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: 'rgba(68,226,205,0.2)',
   },
   badgeBlur: {
@@ -300,7 +299,7 @@ const styles = StyleSheet.create({
   heroTitle: {
     fontSize: 24,
     fontFamily: Fonts.plusExtraBold,
-    color: 'white',
+    color: Colors.onPrimary,
     textAlign: 'center',
     marginBottom: 8,
   },
@@ -313,10 +312,10 @@ const styles = StyleSheet.create({
   },
   toggleCard: {
     marginHorizontal: 20,
-    borderRadius: 24,
+    borderRadius: 0,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderWidth: 2,
+    borderColor: 'rgba(13,13,13,0.10)',
     marginBottom: 32,
   },
   toggleBlur: {
@@ -327,7 +326,7 @@ const styles = StyleSheet.create({
   toggleTitle: {
     fontSize: 16,
     fontFamily: Fonts.plusBold,
-    color: 'white',
+    color: Colors.onPrimary,
   },
   toggleLabel: {
     fontSize: 10,
@@ -352,10 +351,10 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   channelRow: {
-    borderRadius: 24,
+    borderRadius: 0,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
+    borderWidth: 2,
+    borderColor: 'rgba(13,13,13,0.06)',
   },
   channelBlur: {
     flexDirection: 'row',
@@ -365,15 +364,15 @@ const styles = StyleSheet.create({
   channelIcon: {
     width: 48,
     height: 48,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderRadius: 0,
+    backgroundColor: 'rgba(13,13,13,0.06)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   channelName: {
     fontSize: 16,
     fontFamily: Fonts.plusBold,
-    color: 'white',
+    color: Colors.onPrimary,
   },
   channelDesc: {
     fontSize: 12,
@@ -385,7 +384,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     marginHorizontal: 20,
     height: 64,
-    borderRadius: 24,
+    borderRadius: 0,
     backgroundColor: Colors.primaryContainer,
     alignItems: 'center',
     justifyContent: 'center',
@@ -400,16 +399,16 @@ const styles = StyleSheet.create({
   testButtonText: {
     fontSize: 16,
     fontFamily: Fonts.plusBold,
-    color: 'white',
+    color: Colors.onPrimary,
   },
   spinning: {
     // Rotation would be handled by Reanimated, simplified here
   },
   testParseRow: {
-    borderRadius: 16,
+    borderRadius: 0,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
+    borderWidth: 2,
+    borderColor: 'rgba(13,13,13,0.06)',
     marginBottom: 8,
   },
   testParseBlur: {
@@ -425,7 +424,7 @@ const styles = StyleSheet.create({
   },
   privacyCard: {
     marginHorizontal: 20,
-    borderRadius: 24,
+    borderRadius: 0,
     overflow: 'hidden',
     borderLeftWidth: 4,
     borderLeftColor: Colors.secondary,
@@ -443,7 +442,7 @@ const styles = StyleSheet.create({
   privacyTitle: {
     fontSize: 14,
     fontFamily: Fonts.plusBold,
-    color: 'white',
+    color: Colors.onPrimary,
   },
   privacyText: {
     fontSize: 12,

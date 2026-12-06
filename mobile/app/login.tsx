@@ -142,7 +142,7 @@ export default function LoginScreen() {
 
             {error ? (
               <View style={styles.errorBox}>
-                <MaterialIcons name="error-outline" size={18} color="#FF5C5C" />
+                <MaterialIcons name="error-outline" size={18} color={Colors.error} />
                 <Text style={styles.errorText}>{error}</Text>
               </View>
             ) : null}
@@ -153,7 +153,7 @@ export default function LoginScreen() {
               disabled={busy}
             >
               {busy ? (
-                <ActivityIndicator color="white" />
+                <ActivityIndicator color={Colors.onPrimary} />
               ) : (
                 <Text style={styles.primaryText}>
                   {mode === 'signup' ? 'Create account' : 'Sign in'}
@@ -210,7 +210,7 @@ const styles = StyleSheet.create({
     marginTop: 20,
     marginBottom: 16,
   },
-  dividerLine: { flex: 1, height: 1, backgroundColor: 'rgba(255,255,255,0.1)' },
+  dividerLine: { flex: 1, height: 1, backgroundColor: 'rgba(13,13,13,0.10)' },
   dividerText: {
     fontSize: 11,
     fontFamily: Fonts.plusBold,
@@ -224,10 +224,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
     paddingVertical: 16,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
+    borderRadius: 0,
+    backgroundColor: 'rgba(13,13,13,0.06)',
+    borderWidth: 2,
+    borderColor: 'rgba(13,13,13,0.12)',
   },
   googleText: { fontSize: 15, fontFamily: Fonts.plusBold, color: Colors.onSurface },
   content: {
@@ -244,8 +244,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.02)',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
+    borderWidth: 2,
+    borderColor: 'rgba(13,13,13,0.06)',
     marginBottom: 20,
     shadowColor: Colors.primary,
     shadowOffset: { width: 0, height: 20 },
@@ -276,10 +276,10 @@ const styles = StyleSheet.create({
   },
   input: {
     height: 58,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderRadius: 0,
+    backgroundColor: 'rgba(13,13,13,0.04)',
+    borderWidth: 2,
+    borderColor: 'rgba(13,13,13,0.10)',
     paddingHorizontal: 18,
     fontSize: 16,
     fontFamily: Fonts.plus,
@@ -291,21 +291,21 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 16,
     padding: 12,
-    borderRadius: 14,
+    borderRadius: 0,
     backgroundColor: 'rgba(255,92,92,0.1)',
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: 'rgba(255,92,92,0.3)',
   },
   errorText: {
     flex: 1,
     fontSize: 13,
     fontFamily: Fonts.plus,
-    color: '#FF8A8A',
+    color: Colors.error,
   },
   primaryButton: {
     marginTop: 24,
     height: 60,
-    borderRadius: 20,
+    borderRadius: 0,
     backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
@@ -315,7 +315,7 @@ const styles = StyleSheet.create({
     shadowRadius: 20,
     elevation: 10,
   },
-  primaryText: { fontSize: 16, fontFamily: Fonts.plusBold, color: 'white' },
+  primaryText: { fontSize: 16, fontFamily: Fonts.plusBold, color: Colors.onPrimary },
   secondaryAction: { alignItems: 'center', paddingVertical: 18 },
   secondaryText: {
     fontSize: 14,

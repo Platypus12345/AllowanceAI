@@ -1,3 +1,25 @@
+// Home — the phone's version of the web dashboard, section for section.
+//
+// WHAT WAS REMOVED AND WHY
+//
+//  * "Daily Challenge" — the text ("Don't spend on Snacks today and earn 50 Exp") and
+//    its 33% progress bar were string and number literals. Nothing computed them,
+//    nothing could complete the challenge, and no Exp existed. It was a picture of a
+//    feature.
+//  * "View Monthly Wrapped" — linked to /wrapped, a v1 Mongoose screen. Production has
+//    no MONGO_URI, so it could only ever error; the web app retired the same route.
+//  * The level badge ("L1") — hardcoded `useState(1)`, attached to no gamification.
+//
+// A demo is worse, not better, for showing things that do not work: the first question
+// anyone asks is "what happens if I tap it?".
+//
+// WHAT "LOADING SURVIVAL STATUS..." ACTUALLY WAS
+//
+// That string was the fallback for `stats.survival.message`. `survival` is absent until
+// an allowance is set, so for every new account it was a permanent state claiming to be
+// a transient one. The empty case now says what is actually true and what to do about
+// it.
+
 import { useCallback, useEffect, useState } from 'react';
 import {
   View,
@@ -9,21 +31,18 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
-import { BlurView } from 'expo-blur';
 import { MaterialIcons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { formatINR } from '@/src/lib/formatINR';
 import * as v2 from '@/src/api/v2Client';
 import type { V1ShapedStats, V2Transaction } from '@/src/api/v2Client';
-import TopAppBar from '@/components/TopAppBar';
+import TopAppBar, { useTopBarHeight } from '@/components/TopAppBar';
+import Block from '@/components/ui/Block';
 import RecurringCharges from '@/components/RecurringCharges';
-import { Colors, Fonts } from '@/constants/theme';
+import { Colors, Fonts, Type, Space, Wash } from '@/constants/theme';
 import { useAuth } from '@/src/context/AuthContext';
-import { StatCardSkeleton, ExpenseItemSkeleton } from '@/src/components/ui/Skeleton';
-import { useRouter } from 'expo-router';
 
-
-/** "Today", "Yesterday", or a short date — the list showed "Today" for every row. */
-function formatActivityDate(iso: string): string {
+function relativeDay(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   const today = new Date();
@@ -38,22 +57,35 @@ function formatActivityDate(iso: string): string {
   return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 }
 
+/** Status → the accent that means it. Text colours, not fills. */
+function statusColor(status?: 'safe' | 'tight' | 'danger') {
+  if (status === 'danger') return Colors.error;
+  if (status === 'tight') return Colors.tertiary;
+  return Colors.secondary;
+}
+
+/** Status → the bright sibling, for use as a FILL behind ink. */
+function statusFill(status?: 'safe' | 'tight' | 'danger') {
+  if (status === 'danger') return Colors.errorContainer;
+  if (status === 'tight') return Colors.tertiaryContainer;
+  return Colors.secondaryContainer;
+}
+
 export default function DashboardScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const [stats, setStats] = useState<V1ShapedStats | null>(null);
   const [expenses, setExpenses] = useState<V2Transaction[]>([]);
   const [loading, setLoading] = useState(true);
-  const [level] = useState(1);
-  // The v2 user record has no display name — only an email. Using the local part is
-  // honest and stable; inventing "User" for everyone was neither.
-  const userName = user?.email ? user.email.split('@')[0] : 'there';
   const [refreshing, setRefreshing] = useState(false);
   const tabBarHeight = useBottomTabBarHeight();
+  // Measured, not guessed: the bar is its content plus the status-bar inset.
+  const topBar = useTopBarHeight();
 
-  // Reads the v2 PostgreSQL API. This used to call /budget/stats and /expenses, which
-  // are v1 Mongoose routes backed by a different user record entirely — so the phone
-  // and the web dashboard were reporting on two separate sets of books.
+  // The v2 user record has no display name, only an email. The local part is honest
+  // and stable; inventing "User" for everyone was neither.
+  const userName = user?.email ? user.email.split('@')[0] : 'there';
+
   const fetchData = useCallback(async (fresh = false) => {
     try {
       const [s, e] = await Promise.all([
@@ -61,8 +93,8 @@ export default function DashboardScreen() {
         v2.fetchTransactions().catch(() => []),
       ]);
       setStats(s);
-      // Duplicate-flagged rows are excluded from every v2 total, so showing them in
-      // the list would mean the items on screen do not add up to the figure above them.
+      // Duplicate-flagged rows are excluded from every v2 total, so listing them would
+      // mean the items on screen do not add up to the figure above them.
       setExpenses(e.filter((t) => !t.isDuplicateFlag));
     } catch (err) {
       console.error(err);
@@ -73,393 +105,307 @@ export default function DashboardScreen() {
   }, []);
 
   useEffect(() => {
-    fetchData();
+    void fetchData();
   }, [fetchData]);
 
   const onRefresh = () => {
     setRefreshing(true);
-    // `fresh` bypasses the server's 60s cache: a pull-to-refresh that can return a
-    // cached figure is not a refresh.
-    fetchData(true);
+    void fetchData(true);
   };
 
-  if (loading && !refreshing) {
-    return (
-      <SafeAreaView edges={['left', 'right']} style={{ flex: 1 }}>
-        <TopAppBar userName={userName} level={level} />
-        <ScrollView contentContainerStyle={{ paddingTop: 80, paddingBottom: tabBarHeight + 100, paddingHorizontal: 20 }}>
-          <StatCardSkeleton />
-          <StatCardSkeleton />
-          <StatCardSkeleton />
-          <StatCardSkeleton />
-          <ExpenseItemSkeleton />
-          <ExpenseItemSkeleton />
-          <ExpenseItemSkeleton />
-        </ScrollView>
-      </SafeAreaView>
-    );
-  }
+  const survival = stats?.survival;
+  const hasAllowance = (stats?.totalAllowance ?? 0) > 0;
+  const percentUsed =
+    hasAllowance && stats
+      ? Math.min(100, Math.round((stats.spentAmount / stats.totalAllowance) * 100))
+      : 0;
 
   return (
-    <SafeAreaView edges={['left', 'right']} style={{ flex: 1 }}>
-      <TopAppBar userName={userName} level={level} />
+    <SafeAreaView edges={['left', 'right']} style={styles.screen}>
+      <TopAppBar />
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingTop: 80, paddingBottom: tabBarHeight + 100, paddingHorizontal: 20 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} />}
+        contentContainerStyle={{
+          paddingTop: topBar + 8,
+          // The tab bar floats, so content must clear it or the last card sits behind
+          // the buttons — which is what was happening to the old challenge card.
+          paddingBottom: tabBarHeight + Space.stackLoose,
+          paddingHorizontal: Space.container,
+        }}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} />
+        }
       >
-        <TouchableOpacity
-          onPress={() => router.push('/wrapped')}
-          style={{
-            marginBottom: 16,
-            padding: 16,
-            borderRadius: 16,
-            backgroundColor: 'rgba(128, 131, 255, 0.15)',
-            borderWidth: 1,
-            borderColor: 'rgba(128, 131, 255, 0.3)',
-          }}
-        >
-          <Text style={{ fontFamily: Fonts.plusBold, color: Colors.onSurface }}>View Monthly Wrapped 🎁</Text>
-        </TouchableOpacity>
+        <Text style={styles.greeting} numberOfLines={1}>
+          Hi, {userName}
+        </Text>
+        <Text style={styles.subGreeting}>
+          You&apos;ve spent{' '}
+          <Text style={styles.subGreetingAmount}>₹{formatINR(stats?.spentToday ?? 0)}</Text> today.
+        </Text>
 
-        {/* Greeting Section */}
-        <View style={{ marginBottom: 24 }}>
-          <Text style={{ fontSize: 32, fontFamily: Fonts.plusExtraBold, color: Colors.onSurface }}>
-            Hi, {userName.split(' ')[0]} 👋
-          </Text>
-          <Text style={{ fontSize: 16, fontFamily: Fonts.plus, color: Colors.onSurfaceVariant, marginTop: 4 }}>
-            You&apos;ve spent <Text style={{ fontFamily: Fonts.spaceBold, color: Colors.error }}>₹{formatINR(stats?.spentToday || 0)}</Text> today.
-          </Text>
-        </View>
-
-        {/* Survival Status Hero Card */}
-        <View style={styles.heroCard}>
-          <BlurView intensity={30} tint="dark" style={styles.heroBlur}>
-            <View style={{ flex: 1, padding: 20 }}>
-              <View style={[
-                styles.statusBadge,
-                stats?.survival?.status === 'danger' && { backgroundColor: 'rgba(255, 180, 171, 0.15)' },
-                stats?.survival?.status === 'tight' && { backgroundColor: 'rgba(255, 182, 144, 0.15)' },
-              ]}>
-                <MaterialIcons
-                  name={
-                    stats?.survival?.status === 'danger'
-                      ? 'error'
-                      : stats?.survival?.status === 'tight'
-                        ? 'warning'
-                        : 'check-circle'
-                  }
-                  size={14}
-                  color={
-                    stats?.survival?.status === 'danger'
-                      ? Colors.error
-                      : stats?.survival?.status === 'tight'
-                        ? Colors.tertiary
-                        : Colors.secondary
-                  }
-                />
-                <Text style={[
-                  styles.statusBadgeText,
-                  stats?.survival?.status === 'danger' && { color: Colors.error },
-                  stats?.survival?.status === 'tight' && { color: Colors.tertiary },
-                ]}>
-                  {stats?.survival?.badgeLabel || 'SAFE'}
-                </Text>
+        {/* ── Spending health ────────────────────────────────────────────── */}
+        <Block style={{ marginTop: Space.cardGap }} padding={18}>
+          {survival ? (
+            <>
+              <View style={[styles.badge, { backgroundColor: statusFill(survival.status) }]}>
+                <Text style={styles.badgeText}>{survival.badgeLabel}</Text>
               </View>
-              <Text style={styles.heroTitle}>
-                {stats?.survival?.message || 'Loading survival status...'}
+              <Text style={styles.healthMessage}>{survival.message}</Text>
+              <Text style={styles.healthSub}>{survival.leftoverMessage}</Text>
+              <View style={styles.meterTrack}>
+                <View
+                  style={[
+                    styles.meterFill,
+                    {
+                      width: `${Math.min(100, Math.max(0, survival.safetyScore))}%`,
+                      backgroundColor: statusFill(survival.status),
+                    },
+                  ]}
+                />
+              </View>
+              <Text style={[styles.meterLabel, { color: statusColor(survival.status) }]}>
+                {survival.safetyScore}% safety
               </Text>
-              <Text style={styles.heroDesc}>
-                {stats?.survival?.leftoverMessage ||
-                  `₹${formatINR(stats?.remainingBalance || 0)} remaining this month.`}
+            </>
+          ) : (
+            // The honest empty state. Previously this said "Loading survival
+            // status..." forever, because the placeholder for a missing value was
+            // worded as if the value were on its way.
+            <>
+              <Text style={styles.healthMessage}>
+                {loading ? 'Checking your month…' : 'Set an allowance to track your month'}
               </Text>
-            </View>
-            <View style={styles.heroGraphContainer}>
-               <View style={[
-                 styles.radialProgress,
-                 {
-                   borderTopColor:
-                     stats?.survival?.ringColor ||
-                     (stats?.survival?.status === 'danger'
-                       ? Colors.error
-                       : stats?.survival?.status === 'tight'
-                         ? Colors.tertiary
-                         : Colors.secondary),
-                 },
-               ]}>
-                 <Text style={styles.radialText}>{stats?.survival?.safetyScore ?? 0}%</Text>
-                 <Text style={styles.radialSubtext}>Safety</Text>
-               </View>
-            </View>
-          </BlurView>
-        </View>
+              {!loading ? (
+                <>
+                  <Text style={styles.healthSub}>
+                    Without one there is no budget to measure against, so the figures
+                    below stay at zero.
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.cta}
+                    onPress={() => router.push('/(tabs)/profile')}
+                    accessibilityRole="button"
+                    accessibilityLabel="Set your allowance"
+                  >
+                    <Text style={styles.ctaText}>Set allowance</Text>
+                    <MaterialIcons name="arrow-forward" size={16} color={Colors.onPrimaryContainer} />
+                  </TouchableOpacity>
+                </>
+              ) : null}
+            </>
+          )}
+        </Block>
 
-        {/* Stats Grid */}
-        <View style={styles.statsGrid}>
+        {/* ── Month at a glance ──────────────────────────────────────────── */}
+        <Text style={styles.sectionTitle}>This month</Text>
+        <View style={styles.statGrid}>
           {[
-            { label: 'Total Allowance', value: stats?.totalAllowance || 0, color: Colors.primary },
-            { label: 'Spent Amount', value: stats?.spentAmount || 0, color: Colors.error },
-            { label: 'Remaining', value: stats?.remainingBalance || 0, color: Colors.secondary },
-            { label: 'Daily Limit', value: Math.max(0, stats?.dailyLimit || 0), color: Colors.onSurface },
-          ].map((item, idx) => (
-            <View key={idx} style={styles.statItem}>
-              <BlurView intensity={20} tint="dark" style={styles.statBlur}>
-                <Text style={styles.statLabel}>{item.label}</Text>
-                <Text style={[styles.statValue, { color: item.color }]}>₹{formatINR(item.value)}</Text>
-              </BlurView>
+            { label: 'Allowance', value: stats?.totalAllowance ?? 0, color: Colors.onSurface },
+            { label: 'Spent', value: stats?.spentAmount ?? 0, color: Colors.error },
+            { label: 'Remaining', value: stats?.remainingBalance ?? 0, color: Colors.secondary },
+            {
+              label: 'Daily limit',
+              value: Math.max(0, stats?.dailyLimit ?? 0),
+              color: Colors.onSurface,
+            },
+          ].map((item) => (
+            <View key={item.label} style={styles.statCell}>
+              <Block padding={14} shadow={false} style={{ flex: 1 }}>
+                <Text style={styles.statLabel}>{item.label.toUpperCase()}</Text>
+                <Text style={[styles.statValue, { color: item.color }]}>
+                  ₹{formatINR(item.value)}
+                </Text>
+              </Block>
             </View>
           ))}
         </View>
 
-        {/* Daily Challenge Card */}
-        <View style={styles.challengeCard}>
-          <View style={styles.challengeContent}>
-            <View style={{ flex: 1 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                <Text style={styles.challengeLabel}>Daily Challenge</Text>
-                <View style={styles.challengeIcon}>
-                  <MaterialIcons name="bolt" size={16} color={Colors.tertiary} />
-                </View>
-              </View>
-              <Text style={styles.challengeText}>
-                Don&apos;t spend on <Text style={{ color: Colors.tertiary, fontWeight: 'bold' }}>Snacks</Text> today and earn <Text style={{ color: Colors.secondary, fontWeight: 'bold' }}>50 Exp</Text>!
-              </Text>
-              <View style={styles.progressBar}>
-                <View style={[styles.progressFill, { width: '33%' }]} />
-              </View>
+        {hasAllowance ? (
+          <Block style={{ marginTop: Space.cardGap }} padding={16}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.statLabel}>USED THIS MONTH</Text>
+              <Text style={styles.percentText}>{percentUsed}%</Text>
             </View>
-          </View>
-        </View>
+            <View style={[styles.meterTrack, { marginTop: 10 }]}>
+              <View
+                style={[
+                  styles.meterFill,
+                  {
+                    width: `${percentUsed}%`,
+                    backgroundColor:
+                      percentUsed >= 100
+                        ? Colors.errorContainer
+                        : percentUsed >= 80
+                          ? Colors.tertiaryContainer
+                          : Colors.secondaryContainer,
+                  },
+                ]}
+              />
+            </View>
+            <Text style={styles.daysLeft}>
+              {stats?.daysLeftInMonth ?? 0}{' '}
+              {stats?.daysLeftInMonth === 1 ? 'day' : 'days'} left in the month
+            </Text>
+          </Block>
+        ) : null}
 
+        {/* ── Repeating charges ──────────────────────────────────────────── */}
         <RecurringCharges />
 
-        {/* Recent Activity */}
-        <View style={{ marginTop: 24 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-            <Text style={{ fontSize: 18, fontFamily: Fonts.plusExtraBold, color: Colors.onSurface }}>Recent Activity</Text>
-            <TouchableOpacity><Text style={{ color: Colors.primary, fontSize: 14, fontWeight: '600' }}>View all</Text></TouchableOpacity>
-          </View>
-          <View style={styles.activityContainer}>
-            <BlurView intensity={20} tint="dark" style={styles.activityBlur}>
-              {expenses.length === 0 ? (
-                <View style={{ padding: 20, alignItems: 'center' }}>
-                  <Text style={{ color: Colors.onSurfaceVariant, fontFamily: Fonts.plus }}>No expenses yet</Text>
-                </View>
-              ) : (
-                expenses.slice(0, 5).map((expense, idx) => {
-                  // v2 convention: a debit is stored POSITIVE and a credit negative.
-                  const isCredit = expense.amount < 0;
-                  return (
-                  <View key={expense.id} style={[styles.activityItem, idx === 0 && { borderTopWidth: 0 }]}>
-                     <View style={styles.activityIcon}>
-                       <MaterialIcons
-                         name={isCredit ? 'south-west' : 'north-east'}
-                         size={22}
-                         color={isCredit ? Colors.secondary : Colors.error}
-                       />
-                     </View>
-                     <View style={{ flex: 1, marginLeft: 12 }}>
-                       <Text style={styles.activityTitle}>
-                         {expense.merchant || expense.categoryName || 'Unnamed'}
-                       </Text>
-                       {/* The date was hardcoded to "Today" for every row. */}
-                       <Text style={styles.activitySub}>
-                         {expense.categoryName || 'Uncategorised'} • {formatActivityDate(expense.occurredAt)}
-                       </Text>
-                     </View>
-                     <Text style={styles.activityAmount}>
-                       {isCredit ? '+' : '-'}₹{formatINR(Math.abs(expense.amount))}
-                     </Text>
-                  </View>
-                  );
-                })
-              )}
-            </BlurView>
-          </View>
+        {/* ── Recent transactions ────────────────────────────────────────── */}
+        <View style={[styles.rowBetween, { marginTop: Space.stackLoose, marginBottom: 12 }]}>
+          <Text style={[styles.sectionTitle, { marginTop: 0 }]}>Recent</Text>
+          <TouchableOpacity
+            onPress={() => router.push('/(tabs)/expenses')}
+            accessibilityRole="button"
+            accessibilityLabel="View all transactions"
+          >
+            <Text style={styles.link}>View all</Text>
+          </TouchableOpacity>
         </View>
+
+        <Block padding={0}>
+          {expenses.length === 0 ? (
+            <Text style={styles.emptyText}>
+              {loading ? 'Loading…' : 'Nothing recorded yet. Add a spend to get started.'}
+            </Text>
+          ) : (
+            expenses.slice(0, 6).map((t, idx) => {
+              const amount = Number(t.amount);
+              const isCredit = amount < 0;
+              return (
+                <View key={t.id} style={[styles.txRow, idx > 0 && styles.txDivider]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.txMerchant} numberOfLines={1}>
+                      {t.merchant || 'Unlabelled'}
+                    </Text>
+                    <Text style={styles.txMeta}>{relativeDay(t.occurredAt)}</Text>
+                  </View>
+                  <Text
+                    style={[styles.txAmount, { color: isCredit ? Colors.secondary : Colors.onSurface }]}
+                  >
+                    {isCredit ? '+' : '−'}₹{formatINR(Math.abs(amount))}
+                  </Text>
+                </View>
+              );
+            })
+          )}
+        </Block>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  heroCard: {
-    height: 180,
-    borderRadius: 40,
-    overflow: 'hidden',
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+  screen: { flex: 1, backgroundColor: Colors.background },
+  greeting: {
+    fontFamily: Fonts.display,
+    color: Colors.onSurface,
+    ...Type.displayLg,
   },
-  heroBlur: {
-    flex: 1,
-    flexDirection: 'row',
+  subGreeting: {
+    fontFamily: Fonts.plus,
+    color: Colors.onSurfaceVariant,
+    ...Type.body,
+    marginTop: Space.stackTight,
   },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(68, 226, 205, 0.1)',
+  subGreetingAmount: { fontFamily: Fonts.spaceBold, color: Colors.onSurface },
+  badge: {
     alignSelf: 'flex-start',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: Colors.outline,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     marginBottom: 12,
   },
-  statusBadgeText: {
-    color: Colors.secondary,
-    fontSize: 10,
+  badgeText: {
     fontFamily: Fonts.plusBold,
+    color: Colors.onSurface,
+    ...Type.labelCaps,
     textTransform: 'uppercase',
-    marginLeft: 4,
-    letterSpacing: 1,
   },
-  heroTitle: {
-    fontSize: 20,
+  healthMessage: {
     fontFamily: Fonts.plusExtraBold,
     color: Colors.onSurface,
-    lineHeight: 24,
-    marginBottom: 8,
+    ...Type.headlineMd,
   },
-  heroDesc: {
-    fontSize: 12,
-    color: Colors.onSurfaceVariant,
+  healthSub: {
     fontFamily: Fonts.plus,
-  },
-  heroGraphContainer: {
-    width: 120,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingRight: 10,
-  },
-  radialProgress: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    borderWidth: 8,
-    borderColor: 'rgba(255,255,255,0.05)',
-    borderTopColor: Colors.secondary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radialText: {
-    fontSize: 18,
-    fontFamily: Fonts.spaceBold,
-    color: Colors.onSurface,
-  },
-  radialSubtext: {
-    fontSize: 8,
-    fontFamily: Fonts.plusBold,
     color: Colors.onSurfaceVariant,
-    textTransform: 'uppercase',
+    ...Type.body,
+    marginTop: 6,
   },
-  statsGrid: {
+  cta: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginHorizontal: -8,
-  },
-  statItem: {
-    width: '50%',
-    padding: 8,
-  },
-  statBlur: {
-    borderRadius: 24,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
-  },
-  statLabel: {
-    fontSize: 10,
-    fontFamily: Fonts.plusBold,
-    color: Colors.onSurfaceVariant,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    marginBottom: 4,
-  },
-  statValue: {
-    fontSize: 18,
-    fontFamily: Fonts.spaceBold,
-  },
-  challengeCard: {
-    marginTop: 20,
-    borderRadius: 32,
-    overflow: 'hidden',
-    borderLeftWidth: 4,
-    borderLeftColor: Colors.tertiary,
-    backgroundColor: 'rgba(255,182,144,0.05)',
-  },
-  challengeContent: {
-    padding: 20,
-  },
-  challengeLabel: {
-    fontSize: 14,
-    fontFamily: Fonts.plusBold,
-    color: Colors.onSurface,
-  },
-  challengeIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,182,144,0.2)',
     alignItems: 'center',
-    justifyContent: 'center',
-  },
-  challengeText: {
-    fontSize: 14,
-    fontFamily: Fonts.plus,
-    color: Colors.onSurface,
-    marginBottom: 16,
-  },
-  progressBar: {
-    height: 6,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 3,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: Colors.tertiary,
-    borderRadius: 3,
-  },
-  activityContainer: {
-    borderRadius: 32,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
-  },
-  activityBlur: {
+    alignSelf: 'flex-start',
+    gap: 8,
+    marginTop: 14,
     paddingVertical: 10,
+    paddingHorizontal: 16,
+    backgroundColor: Colors.primaryContainer,
+    borderWidth: 2,
+    borderColor: Colors.outline,
   },
-  activityItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.05)',
-  },
-  activityIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    backgroundColor: 'rgba(68, 226, 205, 0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  activityTitle: {
-    fontSize: 15,
+  ctaText: {
     fontFamily: Fonts.plusBold,
-    color: Colors.onSurface,
+    color: Colors.onPrimaryContainer,
+    fontSize: 14,
   },
-  activitySub: {
-    fontSize: 11,
+  meterTrack: {
+    height: 14,
+    backgroundColor: Wash.subtle,
+    borderWidth: 2,
+    borderColor: Colors.outline,
+    marginTop: 14,
+    overflow: 'hidden',
+  },
+  meterFill: { height: '100%' },
+  meterLabel: {
+    fontFamily: Fonts.spaceBold,
+    fontSize: 12,
+    marginTop: 6,
+    textAlign: 'right',
+  },
+  sectionTitle: {
+    fontFamily: Fonts.display,
+    color: Colors.onSurface,
+    ...Type.headlineMd,
+    marginTop: Space.stackLoose,
+    marginBottom: 12,
+  },
+  statGrid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 },
+  statCell: { width: '50%', paddingHorizontal: 6, marginBottom: 12 },
+  statLabel: {
     fontFamily: Fonts.plusBold,
     color: Colors.onSurfaceVariant,
-    textTransform: 'uppercase',
-    marginTop: 2,
+    ...Type.labelCaps,
   },
-  activityAmount: {
-    fontSize: 16,
-    fontFamily: Fonts.spaceBold,
-    color: Colors.onSurface,
+  statValue: { fontFamily: Fonts.spaceBold, ...Type.dataMd, marginTop: 6 },
+  rowBetween: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
+  percentText: { fontFamily: Fonts.spaceBold, fontSize: 14, color: Colors.onSurface },
+  daysLeft: {
+    fontFamily: Fonts.plus,
+    color: Colors.onSurfaceVariant,
+    fontSize: 12,
+    marginTop: 8,
+  },
+  link: { fontFamily: Fonts.plusBold, color: Colors.onSurface, fontSize: 13 },
+  emptyText: {
+    fontFamily: Fonts.plus,
+    color: Colors.onSurfaceVariant,
+    ...Type.body,
+    padding: 20,
+    textAlign: 'center',
+  },
+  txRow: { flexDirection: 'row', alignItems: 'center', padding: 14 },
+  txDivider: { borderTopWidth: 2, borderTopColor: Colors.outline },
+  txMerchant: { fontFamily: Fonts.plusBold, color: Colors.onSurface, fontSize: 15 },
+  txMeta: { fontFamily: Fonts.plus, color: Colors.onSurfaceVariant, fontSize: 12, marginTop: 2 },
+  txAmount: { fontFamily: Fonts.spaceBold, fontSize: 16 },
 });

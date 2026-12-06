@@ -23,7 +23,6 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { BlurView } from 'expo-blur';
 import { X } from 'lucide-react-native';
 import * as v2 from '@/src/api/v2Client';
 import type { V2Category } from '@/src/api/v2Client';
@@ -110,13 +109,13 @@ export default function AddExpenseModal() {
   return (
     <SafeAreaView
       edges={['top', 'bottom']}
-      className="flex-1 bg-[#050d1a]"
+      className="flex-1 bg-[#f4f1e8]"
       style={{ paddingBottom: insets.bottom }}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         className="flex-1">
-        <View className="flex-row items-center justify-between px-4 py-3 border-b border-white/10">
-          <Text className="text-white text-xl font-bold">Add expense</Text>
+        <View className="flex-row items-center justify-between px-4 py-3 border-b border-[#0d0d0d]">
+          <Text className="text-[#0d0d0d] text-xl font-bold">Add expense</Text>
           <TouchableOpacity onPress={() => router.back()} hitSlop={12}>
             <X color="#94a3b8" size={26} />
           </TouchableOpacity>
@@ -126,77 +125,75 @@ export default function AddExpenseModal() {
           className="flex-1 px-4 pt-4"
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
-          <Text className="text-slate-400 text-xs uppercase tracking-widest mb-2">Amount (₹)</Text>
+          <Text className="text-[#3d3d3d] text-xs uppercase tracking-widest mb-2">Amount (₹)</Text>
           <TextInput
             value={amount}
             onChangeText={setAmount}
             keyboardType="decimal-pad"
             placeholder="0"
             placeholderTextColor="#64748b"
-            className={`bg-white/5 border rounded-2xl px-4 py-3 text-white text-lg ${
-              errors.amount ? 'border-red-400 mb-1' : 'border-white/10 mb-6'
+            className={`bg-[rgba(13,13,13,0.05)] border rounded-none px-4 py-3 text-[#0d0d0d] text-lg ${
+              errors.amount ? 'border-[#c62828] mb-1' : 'border-[#0d0d0d] mb-6'
             }`}
           />
           {/* validateExpense already produced these; before this they were computed,
               stored and never rendered, so a rejected amount just did nothing. */}
           {errors.amount ? (
-            <Text className="text-red-400 text-xs mb-5">{errors.amount}</Text>
+            <Text className="text-[#c62828] text-xs mb-5">{errors.amount}</Text>
           ) : null}
 
-          <Text className="text-slate-400 text-xs uppercase tracking-widest mb-2">Category</Text>
+          <Text className="text-[#3d3d3d] text-xs uppercase tracking-widest mb-2">Category</Text>
           <View className="flex-row flex-wrap gap-2 mb-6">
             {categories.map((c) => (
               <TouchableOpacity
                 key={c.id}
                 onPress={() => setCategoryId(categoryId === c.id ? null : c.id)}
-                className={`px-4 py-2 rounded-full border ${
+                className={`px-4 py-2 rounded-none border ${
                   categoryId === c.id
-                    ? 'bg-sky-500/30 border-sky-400'
-                    : 'bg-white/5 border-white/10'
+                    ? 'bg-[#0d0d0d]/30 border-[#0d0d0d]'
+                    : 'bg-[rgba(13,13,13,0.05)] border-[#0d0d0d]'
                 }`}>
                 <Text
-                  className={categoryId === c.id ? 'text-white font-bold' : 'text-slate-400 font-medium'}>
+                  className={categoryId === c.id ? 'text-[#0d0d0d] font-bold' : 'text-[#3d3d3d] font-medium'}>
                   {c.name}
                 </Text>
               </TouchableOpacity>
             ))}
             {categories.length === 0 && (
-              <Text className="text-slate-500 text-sm">
+              <Text className="text-[#3d3d3d] text-sm">
                 No categories available — this will save uncategorised.
               </Text>
             )}
           </View>
 
-          <Text className="text-slate-400 text-xs uppercase tracking-widest mb-2">Description</Text>
+          <Text className="text-[#3d3d3d] text-xs uppercase tracking-widest mb-2">Description</Text>
           <TextInput
             value={description}
             onChangeText={setDescription}
             placeholder="What was this for?"
             placeholderTextColor="#64748b"
-            className={`bg-white/5 border rounded-2xl px-4 py-3 text-white min-h-[88px] ${
-              errors.description ? 'border-red-400 mb-1' : 'border-white/10 mb-8'
+            className={`bg-[rgba(13,13,13,0.05)] border rounded-none px-4 py-3 text-[#0d0d0d] min-h-[88px] ${
+              errors.description ? 'border-[#c62828] mb-1' : 'border-[#0d0d0d] mb-8'
             }`}
             multiline
           />
           {errors.description ? (
-            <Text className="text-red-400 text-xs mb-7">{errors.description}</Text>
+            <Text className="text-[#c62828] text-xs mb-7">{errors.description}</Text>
           ) : null}
 
           <TouchableOpacity
             disabled={saving}
             onPress={() => void onSubmit()}
             activeOpacity={0.9}
-            className="rounded-2xl overflow-hidden">
-            <BlurView
-              intensity={25}
-              tint="dark"
-              className="bg-sky-500 py-4 items-center rounded-2xl border border-sky-400/40">
+            className="rounded-none overflow-hidden">
+            <View
+              className="bg-[#0d0d0d] py-4 items-center rounded-none border border-[#0d0d0d]">
               {saving ? (
-                <ActivityIndicator color="#fff" />
+                <ActivityIndicator color="#f4f1e8" />
               ) : (
-                <Text className="text-white font-bold text-base">Save expense</Text>
+                <Text className="text-[#0d0d0d] font-bold text-base">Save expense</Text>
               )}
-            </BlurView>
+            </View>
           </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>

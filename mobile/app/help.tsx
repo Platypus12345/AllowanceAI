@@ -3,7 +3,6 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Linkin
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
-import { BlurView } from 'expo-blur';
 import { Colors, Fonts } from '@/constants/theme';
 
 export default function HelpScreen() {
@@ -23,7 +22,7 @@ export default function HelpScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <MaterialIcons name="chevron-left" color="white" size={32} />
+          <MaterialIcons name="chevron-left" color={Colors.onPrimary} size={32} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>How can we help?</Text>
       </View>
@@ -43,13 +42,13 @@ export default function HelpScreen() {
           <View style={styles.topicsList}>
             {topics.map((topic, idx) => (
               <TouchableOpacity key={idx} style={styles.topicRow} activeOpacity={0.7}>
-                <BlurView intensity={10} tint="dark" style={styles.topicBlur}>
+                <View style={styles.topicBlur}>
                   <View style={[styles.topicIcon, { backgroundColor: `${topic.color}15` }]}>
                     <MaterialIcons name={topic.icon as any} size={20} color={topic.color} />
                   </View>
                   <Text style={styles.topicText}>{topic.text}</Text>
                   <MaterialIcons name="chevron-right" size={20} color="#64748b" />
-                </BlurView>
+                </View>
               </TouchableOpacity>
             ))}
           </View>
@@ -73,16 +72,16 @@ export default function HelpScreen() {
             onPress={handleEmail}
           >
             <View style={styles.supportCardGlass}>
-               <BlurView intensity={15} tint="dark" style={styles.supportBlur}>
+               <View style={styles.supportBlur}>
                  <MaterialIcons name="mail" size={32} color={Colors.secondary} />
                  <Text style={styles.supportLabelWhite}>EMAIL US</Text>
-               </BlurView>
+               </View>
             </View>
           </TouchableOpacity>
         </View>
 
         <View style={styles.counselorCard}>
-          <BlurView intensity={20} tint="dark" style={styles.counselorBlur}>
+          <View style={styles.counselorBlur}>
             {/* Blobs */}
             <View style={[styles.blob, { backgroundColor: Colors.primaryContainer, top: -20, left: -20 }]} />
             <View style={[styles.blob, { backgroundColor: Colors.secondary, bottom: -20, right: -20 }]} />
@@ -94,7 +93,7 @@ export default function HelpScreen() {
             <Text style={styles.counselorSub}>
               Get personalized advice for your hostel budget based on your spending patterns.
             </Text>
-          </BlurView>
+          </View>
         </View>
 
         <View style={styles.footer}>
@@ -128,7 +127,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 24,
     fontFamily: Fonts.plusExtraBold,
-    color: 'white',
+    color: Colors.onPrimary,
   },
   searchContainer: {
     marginHorizontal: 20,
@@ -143,15 +142,15 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     height: 56,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 20,
+    backgroundColor: 'rgba(13,13,13,0.06)',
+    borderRadius: 0,
     paddingLeft: 52,
     paddingRight: 20,
-    color: 'white',
+    color: Colors.onPrimary,
     fontFamily: Fonts.plus,
     fontSize: 15,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
+    borderWidth: 2,
+    borderColor: 'rgba(13,13,13,0.06)',
   },
   scrollContent: {
     paddingBottom: 40,
@@ -171,10 +170,10 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   topicRow: {
-    borderRadius: 20,
+    borderRadius: 0,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
+    borderWidth: 2,
+    borderColor: 'rgba(13,13,13,0.06)',
   },
   topicBlur: {
     flexDirection: 'row',
@@ -185,7 +184,7 @@ const styles = StyleSheet.create({
   topicIcon: {
     width: 40,
     height: 40,
-    borderRadius: 12,
+    borderRadius: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -193,7 +192,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 15,
     fontFamily: Fonts.plusBold,
-    color: 'white',
+    color: Colors.onPrimary,
   },
   supportGrid: {
     flexDirection: 'row',
@@ -206,17 +205,17 @@ const styles = StyleSheet.create({
   },
   supportCard: {
     height: 140,
-    borderRadius: 32,
+    borderRadius: 0,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12,
   },
   supportCardGlass: {
     height: 140,
-    borderRadius: 32,
+    borderRadius: 0,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderWidth: 2,
+    borderColor: 'rgba(13,13,13,0.10)',
   },
   supportBlur: {
     flex: 1,
@@ -233,14 +232,14 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontFamily: Fonts.plusBold,
     letterSpacing: 1,
-    color: 'white',
+    color: Colors.onPrimary,
   },
   counselorCard: {
     marginHorizontal: 20,
-    borderRadius: 32,
+    borderRadius: 0,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderWidth: 2,
+    borderColor: 'rgba(13,13,13,0.10)',
     marginBottom: 40,
     minHeight: 160,
   },
@@ -261,7 +260,7 @@ const styles = StyleSheet.create({
     backgroundColor: `${Colors.secondary}20`,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 8,
+    borderRadius: 0,
     marginBottom: 12,
   },
   badgeText: {
@@ -272,7 +271,7 @@ const styles = StyleSheet.create({
   counselorTitle: {
     fontSize: 20,
     fontFamily: Fonts.plusExtraBold,
-    color: 'white',
+    color: Colors.onPrimary,
     marginBottom: 8,
   },
   counselorSub: {

@@ -119,6 +119,50 @@ Done so far:
   - Also purged 6 `@allowanceai-test.invalid` accounts from production, leaving the 3
     real ones.
 
+- **Mobile redesigned to the web's design system (2026-12-07).** The phone was still
+  wearing the pre-v2 dark glassmorphic skin and showing v1 features that cannot work.
+  Now light neo-brutalist, using the same token values as client/src/index.css.
+  - `constants/theme.ts` rewritten against the web's @theme block, keeping the export
+    names the screens already import. The contrast-corrected values are carried over
+    deliberately: `secondary` #1a8f85, `tertiary` #b45309, `error` #c62828 are AS TEXT
+    (4.5:1 on paper); their `*Container` siblings hold the bright accent, AS FILL.
+    Using the bright value as a text colour is the easiest way to undo that.
+  - `components/ui/Block.tsx` is the card primitive. The hard offset shadow is a real
+    ink-filled View, not a shadow: `box-shadow: 4px 4px 0` has no React Native
+    equivalent — iOS `shadowRadius: 0` is close but Android has only `elevation`,
+    which is always a grey blur, so setting both gives two different results.
+  - `AmbientBackground` now returns null, mirroring the web's, which says it for both:
+    "neo-brutalism has no soft light... nothing floats, nothing glows". The root
+    background moved to app/_layout.tsx, which is now the only place that decides it.
+  - Navigation chrome pinned to the light theme. It followed the DEVICE scheme, so a
+    phone in dark mode got react-navigation's DarkTheme painted behind a paper app,
+    and `StatusBar style="auto"` drew light icons onto a cream background.
+- **Bugs the screenshot exposed, all real, all fixed:**
+  - THREE TABS RENDERED AS "?". MaterialIcons names are kebab-case; the tab bar asked
+    for `auto_awesome`, `track_changes` and `account_circle`, so the icon font fell
+    back to its missing-glyph box. `dashboard` and `payments` are valid, which is why
+    Home and Spend looked fine and the other three did not. The icon map is now typed
+    `keyof typeof MaterialIcons.glyphMap`, so a wrong name is a compile error.
+  - An "explore" tab from the Expo starter template. Never declared as a Tabs.Screen,
+    but expo-router routes every file in the folder regardless, so it appeared and
+    fell through to the `|| 'circle'` default. Deleted; the bar now renders nothing
+    for a route with no icon mapped rather than inventing a placeholder.
+  - "Loading survival status..." forever. That string was the fallback for
+    `stats.survival.message`, and `survival` is absent until an allowance is set — a
+    permanent state worded as a transient one. Now says what is true, with a button.
+  - TopAppBar defaulted to `userName = 'Aditya'` and no caller ever passed the prop,
+    so every user saw Aditya's initial. Also carried a fake level badge and a
+    notification bell with a permanent unread dot and no onPress.
+- **Fake and dead content removed:** the Daily Challenge card (its text and 33% bar
+  were literals; no Exp system exists), the Monthly Wrapped banner, and seven profile
+  menu entries into v1 Mongoose screens that production cannot serve. Also deleted the
+  Expo template cluster (modal, themed-text, themed-view, parallax-scroll-view,
+  collapsible, use-theme-color).
+- **TypeScript: 52 errors → 0.** 36 of the original 52 came from one invalid
+  `justifyContent: 'end'`; the rest were the template files and ToastContext's
+  untyped `showToast` parameter. The 5 remaining lint errors are unescaped quotes in
+  three dead v1 screens, untouched here.
+
 Still to do:
 - Expenses / ai tabs still call v1 routes. Goals and profile are now mixed: the new
   sections are v2, the gamification/UPI blocks on profile are still v1.

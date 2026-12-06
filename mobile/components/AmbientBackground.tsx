@@ -1,58 +1,16 @@
-import React from 'react';
-import { View, StyleSheet, Dimensions } from 'react-native';
-import { Colors } from '../constants/theme';
-
-const { width, height } = Dimensions.get('window');
-
-const AmbientBackground = () => {
-  return (
-    <View style={styles.container}>
-      {/* Blob 1: Top Left - Primary/10 */}
-      <View style={[styles.blob, styles.blob1]} />
-      
-      {/* Blob 2: Right Middle - Secondary/10 */}
-      <View style={[styles.blob, styles.blob2]} />
-      
-      {/* Blob 3: Bottom - Tertiary/10 */}
-      <View style={[styles.blob, styles.blob3]} />
-    </View>
-  );
-};
-
-const styles = StyleSheet.create({
-  container: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: Colors.background,
-    zIndex: -1,
-  },
-  blob: {
-    position: 'absolute',
-    borderRadius: 1000,
-    opacity: 0.1,
-  },
-  blob1: {
-    top: -height * 0.1,
-    left: -width * 0.2,
-    width: width * 0.8,
-    height: width * 0.8,
-    backgroundColor: '#c0c1ff',
-    // We rely on the layout wrapper to apply blur if needed, 
-    // or just use large size and low opacity
-  },
-  blob2: {
-    top: height * 0.3,
-    right: -width * 0.2,
-    width: width * 0.7,
-    height: width * 0.7,
-    backgroundColor: '#44e2cd',
-  },
-  blob3: {
-    bottom: -height * 0.1,
-    left: width * 0.1,
-    width: width * 0.6,
-    height: width * 0.6,
-    backgroundColor: '#ffb690',
-  },
-});
-
-export default AmbientBackground;
+// Neo-brutalism has no soft light, so there are no ambient blur-blobs to draw.
+// (docs/Design.md: "nothing floats, nothing glows".)
+//
+// This drew three 10%-opacity colour blobs from the old dark palette — periwinkle,
+// mint and peach — as a glow behind every screen. That is the opposite of a flat
+// paper surface with hard ink edges, and the colours were not even in the new palette.
+//
+// Mirrors client/src/components/AmbientBackground.jsx, which returns null for the same
+// reason. Kept as a component rather than deleted because app/_layout.tsx mounts it;
+// returning the blobs is a one-line revert if the glow direction ever comes back.
+//
+// The page background is NOT painted here any more. It comes from APP_NAV_THEME in
+// app/_layout.tsx, so there is exactly one place that decides what colour the app is.
+export default function AmbientBackground() {
+  return null;
+}
