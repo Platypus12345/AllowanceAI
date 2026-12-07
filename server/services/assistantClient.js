@@ -67,7 +67,19 @@ async function call(path, body, { timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
       const err = new Error(
         (parsed && (parsed.detail || parsed.error)) || `ai-service returned ${res.status}`
       );
-      err.code = res.status === 503 ? 'ASSISTANT_UNAVAILABLE' : 'ASSISTANT_ERROR';
+      // 401/403 has exactly one cause worth naming: the two services hold different
+      // INTERNAL_API_TOKEN values. Each one's own health check reports "configured"
+      // because each can only see its own copy, so a mismatch looks healthy from both
+      // ends and surfaces only here. Before this case existed it fell to the generic
+      // branch and the user was told "could not answer that right now" — true, useless,
+      // and three services away from the one line that actually needed changing.
+      if (res.status === 401 || res.status === 403) {
+        err.code = 'ASSISTANT_FORBIDDEN';
+      } else if (res.status === 503) {
+        err.code = 'ASSISTANT_UNAVAILABLE';
+      } else {
+        err.code = 'ASSISTANT_ERROR';
+      }
       err.status = res.status;
       throw err;
     }
@@ -76,6 +88,16 @@ async function call(path, body, { timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
     if (error.name === 'AbortError') {
       const err = new Error(`ai-service did not respond within ${timeoutMs}ms`);
       err.code = 'ASSISTANT_TIMEOUT';
+      throw err;
+    }
+    // fetch rejects with a TypeError for DNS failure, connection refused and TLS errors —
+    // i.e. AI_SERVICE_URL is wrong or the service is down. Distinct from a bad *response*,
+    // and it names the URL it tried, because a typo'd env var is otherwise invisible.
+    if (error.code === undefined && error instanceof TypeError) {
+      const err = new Error(
+        `Could not reach ai-service at ${baseUrl()} (${error.cause?.code || error.message})`
+      );
+      err.code = 'ASSISTANT_UNREACHABLE';
       throw err;
     }
     throw error;

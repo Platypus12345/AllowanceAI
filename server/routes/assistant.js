@@ -40,6 +40,19 @@ function respondToFailure(res, error) {
         error: error.message,
         code: error.code,
       });
+    case 'ASSISTANT_FORBIDDEN':
+      return res.status(503).json({
+        error:
+          'The assistant rejected the credentials from this server. INTERNAL_API_TOKEN must be ' +
+          'the SAME value on allowanceai-api and allowanceai-ai.',
+        code: error.code,
+      });
+    case 'ASSISTANT_UNREACHABLE':
+      return res.status(503).json({
+        // Names the URL it dialled, because the usual cause is a typo'd AI_SERVICE_URL.
+        error: error.message,
+        code: error.code,
+      });
     case 'ASSISTANT_TIMEOUT':
       return res.status(504).json({
         error:
@@ -50,7 +63,16 @@ function respondToFailure(res, error) {
     default:
       console.error('Assistant request failed:', error);
       return res.status(502).json({
-        error: 'The assistant could not answer that right now.',
+        // The upstream STATUS CODE is included; the upstream MESSAGE deliberately is not.
+        // ai-service is a FastAPI app, so its 500 bodies carry Python tracebacks, and a
+        // test (`an upstream error becomes 502, not a leaked stack trace`) pins that they
+        // must never reach a browser. The status alone separates the cases that matter —
+        // 401 is a token, 404 is a route, 500 is a bug — and the detail is logged above
+        // for whoever can read the logs. The cases that ARE actionable by the operator
+        // get their own branch with a message this file authors, not one it forwards.
+        error: error.status
+          ? `The assistant failed: ai-service returned ${error.status}. See the API logs.`
+          : 'The assistant could not answer that right now.',
         code: 'ASSISTANT_ERROR',
       });
   }
