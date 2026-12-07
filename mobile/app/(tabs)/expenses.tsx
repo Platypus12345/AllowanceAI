@@ -24,6 +24,7 @@ import {
   RefreshControl,
   ActivityIndicator,
   StyleSheet,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
@@ -95,6 +96,39 @@ export default function ExpensesScreen() {
     setRefreshing(true);
     void load();
   };
+
+  /**
+   * Delete one spend, after confirming.
+   *
+   * The prompt names the amount and the merchant instead of asking about an unnamed row:
+   * in a list of similar spends, "are you sure?" does not tell you WHICH one is about to
+   * go. The row is removed from local state immediately on success rather than refetching
+   * the whole list, so the list does not flash.
+   */
+  const confirmDelete = useCallback((item: V2Transaction) => {
+    const label = `₹${formatINR(Math.abs(item.amount))} at ${item.merchant || 'Unknown'}`;
+    Alert.alert(
+      'Delete this spend?',
+      `${label}
+
+This cannot be undone. Your totals and the assistant both stop counting it.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await v2.deleteTransaction(item.id);
+              setItems((prev) => prev.filter((t) => t.id !== item.id));
+            } catch {
+              setError('Could not delete that spend.');
+            }
+          },
+        },
+      ]
+    );
+  }, []);
 
   // Chips come from what the user actually has. A category with nothing in it would be
   // a filter that can only ever show an empty list.
@@ -182,7 +216,11 @@ export default function ExpensesScreen() {
               </Text>
             </View>
           ) : (
-            filtered.map((item) => {
+            <>
+              {/* An undiscoverable gesture is no feature at all, so the long-press is
+                  stated once above the list rather than left to be found by accident. */}
+              <Text style={styles.listHint}>Long-press a spend to delete it.</Text>
+              {filtered.map((item) => {
               const cat = categoryOf(item);
               const color = CATEGORY_COLORS[cat] || Colors.outline;
               const icon = CATEGORY_ICONS[cat] || 'more-horiz';
@@ -191,7 +229,17 @@ export default function ExpensesScreen() {
               const isCredit = item.amount < 0;
               const magnitude = Math.abs(item.amount);
               return (
-                <View key={item.id} style={styles.transactionCard}>
+                <TouchableOpacity
+                  key={item.id}
+                  style={styles.transactionCard}
+                  activeOpacity={0.7}
+                  // Long-press rather than a visible delete button on every row: the list
+                  // is the screen people scroll, and a destructive control under the thumb
+                  // on every item is a misfire waiting to happen. The hint above the list
+                  // says the gesture exists, because an undiscoverable action is no action.
+                  onLongPress={() => confirmDelete(item)}
+                  delayLongPress={400}
+                >
                   <View style={styles.cardBlur}>
                     <View style={[styles.iconContainer, { backgroundColor: `${color}15` }]}>
                       <MaterialIcons
@@ -216,9 +264,10 @@ export default function ExpensesScreen() {
                       {isCredit ? '+' : ''}₹{formatINR(magnitude)}
                     </Text>
                   </View>
-                </View>
+                </TouchableOpacity>
               );
-            })
+              })}
+            </>
           )}
         </ScrollView>
       </View>
@@ -260,6 +309,12 @@ const styles = StyleSheet.create({
   },
   filterChipTextActive: {
     color: Colors.primary,
+  },
+  listHint: {
+    fontFamily: Fonts.plus,
+    color: Colors.onSurfaceVariant,
+    fontSize: 12,
+    marginBottom: 10,
   },
   transactionCard: {
     borderRadius: 0,

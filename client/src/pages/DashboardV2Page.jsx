@@ -119,6 +119,28 @@ export default function DashboardV2Page() {
     [load]
   );
 
+  // Deleting a transaction is the destructive one, so it names the amount and merchant in
+  // the prompt rather than asking "are you sure?" about an unnamed row — a list of similar
+  // spends is exactly where a misclick is plausible.
+  const removeTransaction = useCallback(
+    async (t) => {
+      const label = `${money(Math.abs(t.amount))} at ${t.merchant || 'Unknown'}`;
+      const ok = window.confirm(
+        `Delete ${label}?
+
+This cannot be undone. Your totals and the assistant will both stop counting it.`
+      );
+      if (!ok) return;
+      try {
+        await api.delete(`/transactions/${t.id}`);
+        load({ fresh: true });
+      } catch (err) {
+        setError(err.response?.data?.error || 'Could not delete that transaction.');
+      }
+    },
+    [load]
+  );
+
   // A transaction can arrive without this tab doing anything — the mobile SMS parser,
   // a Setu AA pull, another browser. Refetch when the server says so. `fresh` bypasses
   // the 60s cache, which the write already invalidated, but a cache the server could
@@ -345,6 +367,9 @@ export default function DashboardV2Page() {
                     <th scope="col" className="text-right">
                       Amount
                     </th>
+                    <th scope="col">
+                      <span className="sr-only">Actions</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -376,6 +401,18 @@ export default function DashboardV2Page() {
                         >
                           {isCredit ? '+' : '−'}
                           {money(Math.abs(t.amount))}
+                        </td>
+                        <td className="text-right">
+                          <button
+                            type="button"
+                            onClick={() => removeTransaction(t)}
+                            className="text-xs font-bold uppercase tracking-widest underline underline-offset-4"
+                            aria-label={`Delete ${t.merchant || 'Unknown'}, ${money(
+                              Math.abs(t.amount)
+                            )}`}
+                          >
+                            Delete
+                          </button>
                         </td>
                       </tr>
                     );

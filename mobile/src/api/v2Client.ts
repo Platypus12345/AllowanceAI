@@ -175,6 +175,22 @@ export async function createTransaction(input: {
   return data;
 }
 
+/**
+ * Delete a transaction. Also removes its assistant embedding server-side, so the
+ * assistant stops citing a spend that no longer appears in any total.
+ *
+ * 404 means it is already gone (or never belonged to this user) — treated as success,
+ * because a second tap on a slow connection should not read as a failure.
+ */
+export async function deleteTransaction(id: string): Promise<void> {
+  try {
+    await api.delete(`/api/transactions/${id}`);
+  } catch (e: any) {
+    if (e?.response?.status === 404) return;
+    throw e;
+  }
+}
+
 export async function fetchCategories(): Promise<{ id: string; name: string }[]> {
   try {
     const { data } = await api.get<{ id: string; name: string }[]>('/api/categories');
