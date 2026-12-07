@@ -131,7 +131,7 @@ export default function AddExpenseModal() {
             onChangeText={setAmount}
             keyboardType="decimal-pad"
             placeholder="0"
-            placeholderTextColor="#64748b"
+            placeholderTextColor="#3d3d3d"
             className={`bg-[rgba(13,13,13,0.05)] border rounded-none px-4 py-3 text-[#0d0d0d] text-lg ${
               errors.amount ? 'border-[#c62828] mb-1' : 'border-[#0d0d0d] mb-6'
             }`}
@@ -171,7 +171,7 @@ export default function AddExpenseModal() {
             value={description}
             onChangeText={setDescription}
             placeholder="What was this for?"
-            placeholderTextColor="#64748b"
+            placeholderTextColor="#3d3d3d"
             className={`bg-[rgba(13,13,13,0.05)] border rounded-none px-4 py-3 text-[#0d0d0d] min-h-[88px] ${
               errors.description ? 'border-[#c62828] mb-1' : 'border-[#0d0d0d] mb-8'
             }`}

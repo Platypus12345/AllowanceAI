@@ -22,7 +22,7 @@ export default function HelpScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <MaterialIcons name="chevron-left" color={Colors.onPrimary} size={32} />
+          <MaterialIcons name="chevron-left" color={Colors.onSurface} size={32} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>How can we help?</Text>
       </View>
@@ -47,7 +47,7 @@ export default function HelpScreen() {
                     <MaterialIcons name={topic.icon as any} size={20} color={topic.color} />
                   </View>
                   <Text style={styles.topicText}>{topic.text}</Text>
-                  <MaterialIcons name="chevron-right" size={20} color="#64748b" />
+                  <MaterialIcons name="chevron-right" size={20} color="#3d3d3d" />
                 </View>
               </TouchableOpacity>
             ))}
@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 24,
     fontFamily: Fonts.plusExtraBold,
-    color: Colors.onPrimary,
+    color: Colors.onSurface,
   },
   searchContainer: {
     marginHorizontal: 20,
@@ -146,7 +146,7 @@ const styles = StyleSheet.create({
     borderRadius: 0,
     paddingLeft: 52,
     paddingRight: 20,
-    color: Colors.onPrimary,
+    color: Colors.onSurface,
     fontFamily: Fonts.plus,
     fontSize: 15,
     borderWidth: 2,
@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 15,
     fontFamily: Fonts.plusBold,
-    color: Colors.onPrimary,
+    color: Colors.onSurface,
   },
   supportGrid: {
     flexDirection: 'row',
@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontFamily: Fonts.plusBold,
     letterSpacing: 1,
-    color: Colors.onPrimary,
+    color: Colors.onSurface,
   },
   counselorCard: {
     marginHorizontal: 20,
@@ -271,7 +271,7 @@ const styles = StyleSheet.create({
   counselorTitle: {
     fontSize: 20,
     fontFamily: Fonts.plusExtraBold,
-    color: Colors.onPrimary,
+    color: Colors.onSurface,
     marginBottom: 8,
   },
   counselorSub: {

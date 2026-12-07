@@ -46,7 +46,25 @@ type SMSContextValue = {
   smsLog: SmsLogEntry[];
   openConfirmForSmsId: (smsId: string) => void;
   reloadFromStorage: () => Promise<void>;
+  /**
+   * Scan the inbox now and report what was found.
+   *
+   * Exposed so the Sync button on the SMS screen can do the real thing. It was not
+   * exported before, so that screen had a `setTimeout(2000)` that then claimed "Last 5
+   * transaction SMS successfully parsed and categorized" — a fixed string, printed
+   * whether or not a single message had been read.
+   *
+   * The result distinguishes the reasons nothing happened, because "no new messages"
+   * and "I was never allowed to look" need different answers from the user.
+   */
+  runScan: () => Promise<ScanOutcome>;
 };
+
+export type ScanOutcome =
+  | { status: 'unsupported' }
+  | { status: 'disabled' }
+  | { status: 'no-permission' }
+  | { status: 'ok'; found: number };
 
 const SMSContext = createContext<SMSContextValue | null>(null);
 
@@ -156,16 +174,17 @@ export function SMSProvider({ children }: { children: React.ReactNode }) {
     [pendingSMS]
   );
 
-  const runScan = useCallback(async () => {
-    if (Platform.OS !== 'android' || !autoSmsEnabled) return;
+  const runScan = useCallback(async (): Promise<ScanOutcome> => {
+    if (Platform.OS !== 'android') return { status: 'unsupported' };
+    if (!autoSmsEnabled) return { status: 'disabled' };
     const granted = await checkSmsPermission();
-    if (!granted) return;
+    if (!granted) return { status: 'no-permission' };
 
     const proc = new Set(await loadProcessedIds());
     const pendRows = await loadPendingQueue();
     const pendIds = new Set(pendRows.map((p) => p.smsId));
     const items = await scanInboxForNewTransactions(proc, pendIds);
-    if (items.length === 0) return;
+    if (items.length === 0) return { status: 'ok', found: 0 };
 
     let nextPending = [...pendRows];
     const currentLog = await loadSmsLog();
@@ -197,6 +216,8 @@ export function SMSProvider({ children }: { children: React.ReactNode }) {
       await notifyNewBankSms(items[0]);
       setSheetItem((cur) => cur ?? mergeParsedFromPersisted(toPersistedParsed(items[0])));
     }
+
+    return { status: 'ok', found: items.length };
   }, [autoSmsEnabled, persistPending, persistLog]);
 
   const requestSmsAccess = useCallback(async () => {
@@ -405,6 +426,7 @@ export function SMSProvider({ children }: { children: React.ReactNode }) {
       smsLog,
       openConfirmForSmsId,
       reloadFromStorage,
+      runScan,
     }),
     [
       autoSmsEnabled,
@@ -417,6 +439,7 @@ export function SMSProvider({ children }: { children: React.ReactNode }) {
       smsLog,
       openConfirmForSmsId,
       reloadFromStorage,
+      runScan,
     ]
   );
 

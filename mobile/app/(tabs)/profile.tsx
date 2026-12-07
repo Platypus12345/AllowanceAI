@@ -170,7 +170,7 @@ export default function ProfileScreen() {
               {editingAllowance && (
                 <View style={{ padding: 12 }}>
                   <TextInput
-                    style={{ color: Colors.onPrimary, fontFamily: Fonts.plus, backgroundColor: 'rgba(13,13,13,0.06)', borderRadius: 0, padding: 12, marginBottom: 8 }}
+                    style={{ color: Colors.onSurface, fontFamily: Fonts.plus, backgroundColor: 'rgba(13,13,13,0.06)', borderRadius: 0, padding: 12, marginBottom: 8 }}
                     placeholder="12000"
                     placeholderTextColor={Colors.onSurfaceVariant}
                     value={allowanceDraft}
@@ -217,7 +217,7 @@ export default function ProfileScreen() {
               {editingUpi && (
                 <View style={{ padding: 12 }}>
                   <TextInput
-                    style={{ color: Colors.onPrimary, fontFamily: Fonts.plus, backgroundColor: 'rgba(13,13,13,0.06)', borderRadius: 0, padding: 12, marginBottom: 8 }}
+                    style={{ color: Colors.onSurface, fontFamily: Fonts.plus, backgroundColor: 'rgba(13,13,13,0.06)', borderRadius: 0, padding: 12, marginBottom: 8 }}
                     placeholder="yourname@okicici"
                     placeholderTextColor={Colors.onSurfaceVariant}
                     value={upiId}
@@ -225,7 +225,7 @@ export default function ProfileScreen() {
                     autoCapitalize="none"
                   />
                   <TextInput
-                    style={{ color: Colors.onPrimary, fontFamily: Fonts.plus, backgroundColor: 'rgba(13,13,13,0.06)', borderRadius: 0, padding: 12, marginBottom: 8 }}
+                    style={{ color: Colors.onSurface, fontFamily: Fonts.plus, backgroundColor: 'rgba(13,13,13,0.06)', borderRadius: 0, padding: 12, marginBottom: 8 }}
                     placeholder="Display name"
                     placeholderTextColor={Colors.onSurfaceVariant}
                     value={upiName}
@@ -335,7 +335,7 @@ const styles = StyleSheet.create({
   avatarText: {
     fontSize: 40,
     fontFamily: Fonts.plusExtraBold,
-    color: Colors.onPrimary,
+    color: Colors.onSurface,
   },
   tierPill: {
     position: 'absolute',
@@ -348,7 +348,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.background,
   },
   tierText: {
-    color: Colors.onPrimary,
+    color: Colors.onSurface,
     fontSize: 10,
     fontFamily: Fonts.plusBold,
     letterSpacing: 1,

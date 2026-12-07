@@ -6,11 +6,15 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { Colors, Fonts } from '@/constants/theme';
 import { useSMS } from '@/src/context/SMSContext';
 import { parseSMS } from '@/src/services/smsParser';
-import { SMSConfirmSheet } from '@/src/components/SMSConfirmSheet';
-import * as budgetClient from '@/src/api/budgetClient';
 import type { ParsedBankSms } from '@/src/types/sms';
-import type { ExpenseCategory } from '@/src/api/budgetClient';
 
+// Four fabricated messages used to prove the parser reads each bank's format
+// correctly. NOT transactions, and never written anywhere — see handleTestParse.
+//
+// These used to feed the real confirm sheet, whose "Add to Expenses" called
+// budgetClient.postExpense. Tapping it inserted a ₹250 SWIGGY spend that never
+// happened into the user's actual account, and "Update Allowance" RAISED their
+// allowance by the sample amount. A fixture must not be able to move someone's money.
 const testSMSMessages = [
   {
     label: 'HDFC Debit',
@@ -36,64 +40,49 @@ const testSMSMessages = [
 
 export default function SMSSyncScreen() {
   const router = useRouter();
-  const { autoSmsEnabled, setAutoSmsEnabled } = useSMS();
+  const { autoSmsEnabled, setAutoSmsEnabled, runScan } = useSMS();
   const [testing, setTesting] = useState(false);
-  const [testParsed, setTestParsed] = useState<ParsedBankSms | null>(null);
-  const [showTestSheet, setShowTestSheet] = useState(false);
+  // Keyed by label so each row shows its own result where it was tapped, rather than
+  // a modal that looks exactly like a real incoming transaction.
+  const [testResults, setTestResults] = useState<Record<string, ParsedBankSms | 'failed'>>({});
 
+  // Read-only. Runs the parser and displays what it extracted; nothing is saved,
+  // nothing is sent, and there is no path from here to a write.
   const handleTestParse = useCallback((test: (typeof testSMSMessages)[0]) => {
     const result = parseSMS(test.body, test.sender, `test-${test.label}`, Date.now());
-    if (result) {
-      setTestParsed(result);
-      setShowTestSheet(true);
-    } else {
-      Alert.alert('Parse Failed', 'SMS not recognized as bank message');
-    }
+    setTestResults((prev) => ({ ...prev, [test.label]: result ?? 'failed' }));
   }, []);
 
-  const closeTestSheet = useCallback(() => {
-    setShowTestSheet(false);
-    setTestParsed(null);
-  }, []);
-
-  const handleTestAddExpense = useCallback(
-    async ({ category, description }: { category: ExpenseCategory; description: string }) => {
-      if (!testParsed) return;
-      const amount =
-        testParsed.type === 'refund' ? -Math.abs(testParsed.amount) : Math.abs(testParsed.amount);
-      await budgetClient.postExpense({
-        amount,
-        category,
-        description: description || testParsed.merchant,
-      });
-      Alert.alert('Success', 'Expense added from test SMS');
-      closeTestSheet();
-    },
-    [testParsed, closeTestSheet]
-  );
-
-  const handleTestUpdateAllowance = useCallback(
-    async ({ description }: { description: string }) => {
-      if (!testParsed) return;
-      const stats = await budgetClient.fetchBudgetStats();
-      const nextAllowance = (stats.totalAllowance ?? 0) + Math.abs(testParsed.amount);
-      await budgetClient.putAllowance(nextAllowance);
-      Alert.alert('Success', `Allowance updated (+₹${testParsed.amount}) — ${description}`);
-      closeTestSheet();
-    },
-    [testParsed, closeTestSheet]
-  );
-
-  const handleTestSync = () => {
-    if (!autoSmsEnabled) {
-      Alert.alert('Tracking Disabled', 'Please enable SMS tracking first.');
-      return;
-    }
+  // Reads the actual inbox. This was `setTimeout(2000)` followed by "Last 5
+  // transaction SMS successfully parsed and categorized" — a fixed string printed
+  // whether or not anything had been read, and the number 5 was simply made up.
+  const handleSyncNow = async () => {
     setTesting(true);
-    setTimeout(() => {
+    try {
+      const outcome = await runScan();
+      if (outcome.status === 'unsupported') {
+        Alert.alert('Android only', 'Reading SMS is not available on this platform.');
+      } else if (outcome.status === 'disabled') {
+        Alert.alert('Tracking is off', 'Turn on SMS tracking above, then sync.');
+      } else if (outcome.status === 'no-permission') {
+        Alert.alert(
+          'Permission needed',
+          'AllowanceAI needs SMS access to read bank messages. Grant it above or in Android settings.'
+        );
+      } else if (outcome.found === 0) {
+        Alert.alert('Nothing new', 'No new bank messages since the last check.');
+      } else {
+        Alert.alert(
+          'Found ' + outcome.found + (outcome.found === 1 ? ' message' : ' messages'),
+          'Review ' + (outcome.found === 1 ? 'it' : 'them') + ' to add to your spending.'
+        );
+      }
+    } catch (e) {
+      console.error(e);
+      Alert.alert('Sync failed', 'Could not read your messages. Try again.');
+    } finally {
       setTesting(false);
-      Alert.alert('Sync Successful', 'Last 5 transaction SMS successfully parsed and categorized.');
-    }, 2000);
+    }
   };
 
   const channels = [
@@ -106,7 +95,7 @@ export default function SMSSyncScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <MaterialIcons name="chevron-left" color={Colors.onPrimary} size={32} />
+          <MaterialIcons name="chevron-left" color={Colors.onSurface} size={32} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>SMS Tracking Sync</Text>
       </View>
@@ -171,29 +160,62 @@ export default function SMSSyncScreen() {
 
         <TouchableOpacity 
           style={styles.testButton} 
-          onPress={handleTestSync}
+          onPress={() => void handleSyncNow()}
           disabled={testing}
         >
-          <MaterialIcons name="sync" size={24} color={Colors.onPrimary} style={testing && styles.spinning} />
-          <Text style={styles.testButtonText}>{testing ? 'Syncing...' : 'Test Sync'}</Text>
+          <MaterialIcons name="sync" size={24} color={Colors.onPrimaryContainer} style={testing && styles.spinning} />
+          <Text style={styles.testButtonText}>{testing ? 'Syncing…' : 'Sync now'}</Text>
         </TouchableOpacity>
 
         {Platform.OS === 'android' && (
           <View style={styles.section}>
             <Text style={styles.sectionLabel}>TEST SMS PARSER</Text>
-            {testSMSMessages.map((test) => (
-              <TouchableOpacity
-                key={test.label}
-                style={styles.testParseRow}
-                activeOpacity={0.7}
-                onPress={() => handleTestParse(test)}
-              >
-                <View style={styles.testParseBlur}>
-                  <Text style={styles.channelName}>{test.label}</Text>
-                  <Text style={styles.testParseArrow}>Test →</Text>
+            <Text style={styles.sectionHint}>
+              Sample messages, not your transactions. Tapping one shows what the parser
+              reads out of it. Nothing is saved to your account.
+            </Text>
+            {testSMSMessages.map((test) => {
+              const result = testResults[test.label];
+              return (
+                <View key={test.label} style={styles.testParseRow}>
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={() => handleTestParse(test)}
+                    style={styles.testParseHeader}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Test the parser on a ${test.label} message`}
+                  >
+                    <Text style={styles.channelName}>{test.label}</Text>
+                    <Text style={styles.testParseArrow}>
+                      {result ? 'Run again' : 'Test →'}
+                    </Text>
+                  </TouchableOpacity>
+
+                  <Text style={styles.sampleBody} numberOfLines={2}>
+                    {test.body}
+                  </Text>
+
+                  {result === 'failed' ? (
+                    <Text style={styles.parseFailed}>
+                      Not recognised as a bank message.
+                    </Text>
+                  ) : result ? (
+                    <View style={styles.parseResult}>
+                      <Text style={styles.parseResultLabel}>PARSED</Text>
+                      <Text style={styles.parseResultLine}>
+                        {result.type === 'refund' || result.type === 'credit' ? '+' : '−'}₹
+                        {Math.abs(result.amount).toLocaleString('en-IN')} · {result.merchant}
+                      </Text>
+                      <Text style={styles.parseResultMeta}>
+                        {result.type}
+                        {result.bankName ? ` · ${result.bankName}` : ''}
+                        {result.last4 ? ` · ••${result.last4}` : ''}
+                      </Text>
+                    </View>
+                  ) : null}
                 </View>
-              </TouchableOpacity>
-            ))}
+              );
+            })}
           </View>
         )}
 
@@ -210,14 +232,6 @@ export default function SMSSyncScreen() {
         </View>
       </ScrollView>
 
-      <SMSConfirmSheet
-        visible={showTestSheet}
-        parsed={testParsed}
-        onClose={closeTestSheet}
-        onIgnore={closeTestSheet}
-        onAddExpense={handleTestAddExpense}
-        onUpdateAllowance={handleTestUpdateAllowance}
-      />
     </SafeAreaView>
   );
 }
@@ -244,7 +258,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 24,
     fontFamily: Fonts.plusExtraBold,
-    color: Colors.onPrimary,
+    color: Colors.onSurface,
   },
   scrollContent: {
     paddingBottom: 40,
@@ -299,7 +313,7 @@ const styles = StyleSheet.create({
   heroTitle: {
     fontSize: 24,
     fontFamily: Fonts.plusExtraBold,
-    color: Colors.onPrimary,
+    color: Colors.onSurface,
     textAlign: 'center',
     marginBottom: 8,
   },
@@ -326,12 +340,12 @@ const styles = StyleSheet.create({
   toggleTitle: {
     fontSize: 16,
     fontFamily: Fonts.plusBold,
-    color: Colors.onPrimary,
+    color: Colors.onSurface,
   },
   toggleLabel: {
     fontSize: 10,
     fontFamily: Fonts.plusBold,
-    color: '#64748b',
+    color: '#3d3d3d',
     letterSpacing: 1,
     marginTop: 4,
   },
@@ -342,7 +356,7 @@ const styles = StyleSheet.create({
   sectionLabel: {
     fontSize: 10,
     fontFamily: Fonts.plusBold,
-    color: '#64748b',
+    color: '#3d3d3d',
     letterSpacing: 1,
     marginBottom: 16,
     marginLeft: 4,
@@ -370,14 +384,64 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   channelName: {
-    fontSize: 16,
+    fontSize: 15,
     fontFamily: Fonts.plusBold,
-    color: Colors.onPrimary,
+    color: Colors.onSurface,
+  },
+  sectionHint: {
+    fontSize: 12,
+    fontFamily: Fonts.plus,
+    color: Colors.onSurfaceVariant,
+    lineHeight: 17,
+    marginBottom: 12,
+  },
+  testParseHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  sampleBody: {
+    fontSize: 11,
+    fontFamily: Fonts.plus,
+    color: Colors.onSurfaceVariant,
+    marginTop: 6,
+    lineHeight: 15,
+  },
+  parseFailed: {
+    fontSize: 12,
+    fontFamily: Fonts.plusBold,
+    color: Colors.error,
+    marginTop: 10,
+  },
+  parseResult: {
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 2,
+    borderTopColor: Colors.outline,
+  },
+  parseResultLabel: {
+    fontSize: 10,
+    fontFamily: Fonts.plusBold,
+    color: Colors.onSurfaceVariant,
+    letterSpacing: 1,
+    marginBottom: 4,
+  },
+  parseResultLine: {
+    fontSize: 16,
+    fontFamily: Fonts.spaceBold,
+    color: Colors.onSurface,
+  },
+  parseResultMeta: {
+    fontSize: 11,
+    fontFamily: Fonts.plus,
+    color: Colors.onSurfaceVariant,
+    marginTop: 2,
+    textTransform: 'capitalize',
   },
   channelDesc: {
     fontSize: 12,
     fontFamily: Fonts.plus,
-    color: '#64748b',
+    color: '#3d3d3d',
     marginTop: 2,
   },
   testButton: {
@@ -399,7 +463,7 @@ const styles = StyleSheet.create({
   testButtonText: {
     fontSize: 16,
     fontFamily: Fonts.plusBold,
-    color: Colors.onPrimary,
+    color: Colors.onSurface,
   },
   spinning: {
     // Rotation would be handled by Reanimated, simplified here
@@ -442,7 +506,7 @@ const styles = StyleSheet.create({
   privacyTitle: {
     fontSize: 14,
     fontFamily: Fonts.plusBold,
-    color: Colors.onPrimary,
+    color: Colors.onSurface,
   },
   privacyText: {
     fontSize: 12,

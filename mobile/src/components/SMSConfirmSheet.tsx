@@ -10,7 +10,6 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Building2, X } from 'lucide-react-native';
 import type { ParsedBankSms } from '@/src/types/sms';
 import type { ExpenseCategory } from '@/src/api/budgetClient';
@@ -149,13 +148,9 @@ export function SMSConfirmSheet({
                       return (
                         <TouchableOpacity key={c} onPress={() => setCategory(c)} activeOpacity={0.85}>
                           {selected ? (
-                            <LinearGradient
-                              colors={['#2563eb', '#06b6d4']}
-                              start={{ x: 0, y: 0 }}
-                              end={{ x: 1, y: 1 }}
-                              style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 9999 }}>
+                            <View className="px-4 py-2 rounded-none bg-[#ffd23f] border-2 border-[#0d0d0d]">
                               <Text className="text-[#0d0d0d] font-bold text-sm">{c}</Text>
-                            </LinearGradient>
+                            </View>
                           ) : (
                             <View className="px-4 py-2 rounded-none bg-[rgba(13,13,13,0.05)] border border-[#0d0d0d]">
                               <Text className="text-[#3d3d3d] font-medium text-sm">{c}</Text>
@@ -176,7 +171,7 @@ export function SMSConfirmSheet({
                   value={description}
                   onChangeText={setDescription}
                   placeholder="Add a note..."
-                  placeholderTextColor="#64748b"
+                  placeholderTextColor="#3d3d3d"
                   multiline
                   className="bg-[rgba(13,13,13,0.05)] border border-[#0d0d0d] rounded-none px-4 py-3 text-[#0d0d0d] min-h-[80px] text-base"
                 />
@@ -188,15 +183,11 @@ export function SMSConfirmSheet({
                   onPress={primaryAction}
                   activeOpacity={0.9}
                   className="mb-3 rounded-none overflow-hidden">
-                  <LinearGradient
-                    colors={['#059669', '#34d399']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={{ paddingVertical: 16, alignItems: 'center', borderRadius: 0 }}>
+                  <View className="py-4 items-center bg-[#2ec4b6] border-2 border-[#0d0d0d]">
                     <Text className="text-[#0d0d0d] font-bold text-base">
                       {busy ? 'Updating…' : 'Update Allowance'}
                     </Text>
-                  </LinearGradient>
+                  </View>
                 </TouchableOpacity>
               ) : (
                 <TouchableOpacity
@@ -204,15 +195,11 @@ export function SMSConfirmSheet({
                   onPress={primaryAction}
                   activeOpacity={0.9}
                   className="mb-3 rounded-none overflow-hidden">
-                  <LinearGradient
-                    colors={['#2563eb', '#06b6d4']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={{ paddingVertical: 16, alignItems: 'center', borderRadius: 0 }}>
+                  <View className="py-4 items-center bg-[#ffd23f] border-2 border-[#0d0d0d]">
                     <Text className="text-[#0d0d0d] font-bold text-base">
                       {busy ? 'Saving…' : 'Add to Expenses'}
                     </Text>
-                  </LinearGradient>
+                  </View>
                 </TouchableOpacity>
               )}
 
