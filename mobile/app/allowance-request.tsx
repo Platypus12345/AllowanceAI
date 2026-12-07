@@ -63,7 +63,7 @@ export default function AllowanceRequestScreen() {
             <View style={styles.formCard}>
               <BlurView intensity={10} tint="dark" style={styles.cardBlur}>
                 <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Parent's Phone Number</Text>
+                  <Text style={styles.inputLabel}>Parent’s Phone Number</Text>
                   <TextInput
                     value={phone}
                     onChangeText={setPhone}

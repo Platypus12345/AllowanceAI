@@ -85,7 +85,7 @@ export default function AIPersonalityScreen() {
                <MaterialIcons name="psychology" size={20} color={Colors.secondary} />
                <Text style={styles.previewLabel}>CURRENT MOOD PREVIEW</Text>
             </View>
-            <Text style={styles.previewText}>"{selectedData.preview}"</Text>
+            <Text style={styles.previewText}>“{selectedData.preview}”</Text>
           </BlurView>
         </View>
 

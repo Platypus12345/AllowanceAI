@@ -19,6 +19,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useSMS } from '@/src/context/SMSContext';
 import { formatINR } from '@/src/lib/formatINR';
 import { fetchGamificationStats, fetchUserProfile, putUserUpi } from '@/src/api/budgetClient';
+import Constants from 'expo-constants';
 import * as v2 from '@/src/api/v2Client';
 import { useAuth } from '@/src/context/AuthContext';
 import { isValidUPI } from '@/src/utils/validation';
@@ -26,6 +27,9 @@ import { useToast } from '@/src/context/ToastContext';
 import { Colors, Fonts } from '@/constants/theme';
 import TopAppBar, { useTopBarHeight } from '@/components/TopAppBar';
 import ShareMonth from '@/components/ShareMonth';
+
+// The real shipped version, read from app.json -- not a hand-typed string that drifts.
+const APP_VERSION = Constants.expoConfig?.version ?? '1.0.0';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -306,7 +310,7 @@ export default function ProfileScreen() {
           <Text style={styles.logoutText}>Log Out</Text>
         </TouchableOpacity>
 
-        <Text style={styles.versionText}>AllowanceAI v2.4.0 • Built with ❤️</Text>
+        <Text style={styles.versionText}>{`AllowanceAI • v${APP_VERSION}`}</Text>
       </ScrollView>
     </SafeAreaView>
   );

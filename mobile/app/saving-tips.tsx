@@ -94,7 +94,7 @@ export default function SavingTipsScreen() {
                       <View style={[styles.tipIcon, { backgroundColor: `${Colors.tertiary}20` }]}>
                         <MaterialIcons name="bolt" color={Colors.tertiary} size={20} />
                       </View>
-                      <Text style={styles.tipText}>"{tipObj.tip}"</Text>
+                      <Text style={styles.tipText}>“{tipObj.tip}”</Text>
                    </View>
                  </BlurView>
                </View>

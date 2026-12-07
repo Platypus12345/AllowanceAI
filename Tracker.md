@@ -163,9 +163,71 @@ Done so far:
   untyped `showToast` parameter. The 5 remaining lint errors are unescaped quotes in
   three dead v1 screens, untouched here.
 
+- **The SMS confirm sheet had no styling at all (2026-12-07).** Reported as text
+  clipped against the left edge of the screen. Not a layout bug and not the
+  screenshot: `tailwind.config.js` listed `./app/**` and `./components/**` but not
+  `./src/**`, and the sheet lives in `src/components/`. NativeWind v2 only generates
+  the classes it finds through those globs, so every `className` on that file resolved
+  to nothing — no padding, no colours, no border. The cream background was the root
+  view showing through.
+  - The sheet is now plain `StyleSheet` on the theme tokens, like the rest of the app.
+    It was one of only three files using `className`, and the one on the critical SMS
+    path; a styling mechanism that can fail silently and completely does not belong
+    there. `./src/**` was added to the globs as well, so the next file put there is not
+    silently unstyled.
+  - Two things that fix exposed: the badge labels used `error`/`secondary`/`tertiary`
+    as text ON their own bright `*Container` fill (about 2:1), and the icons were still
+    dark-theme blues `#38bdf8`/`#94a3b8`. Both are ink now.
+- **The SMS parser dropped two common formats (2026-12-07).** Found by running a
+  corpus of real Indian bank formats through it rather than assuming. No false
+  positives — OTP, promotional and personal messages were all correctly ignored — but:
+  - **SBI, the largest bank in the country, was missed entirely.** It writes
+    "A/C X8901 debited by 85.0 on date 04Dec25" with no Rs, no INR and no rupee sign
+    anywhere. Every amount pattern required a currency token, so the whole format
+    parsed to null: no confirm sheet, no ingest, no error. There is now a last-resort
+    "<verb> by <number>" pattern, tried only after every currency-marked pattern has
+    failed.
+  - **"refunded" was not read as a refund.** `detectType` tested `/\brefund\b/`, and
+    the word boundary does not match "refunded" — so the commonest spelling scored as
+    no transaction at all. Now `refund(?:ed)?`.
+  - Making SBI parse exposed a third bug: `MERCHANT_REGEX` keys off "at|to|from|via|by"
+    and "by" also introduces the amount, so the merchant came out as the number 85 with
+    "trf to ZOMATO" sitting right behind it. It now walks the matches and skips any
+    capture with no letter in it.
+  - **Both parsers changed identically**, because `tests/smsParser.parity.test.js`
+    compiles the real mobile TypeScript and runs one corpus through both — the phone
+    shows the sheet, the server stores the row, and they must read the same number.
+    Three cases added to that corpus, including a negative control asserting the new
+    bare-amount pattern does not read a reference number as an amount.
+  - Verified: 177 server tests pass, 0 fail.
+- **A manual sync now looks back further than the background scan.** `listInbox(25)`
+  was the only window: on a phone with normal OTP and promo traffic the 25 newest
+  messages can contain no bank SMS at all, which makes a working parser look broken.
+  Background stays at 50 (it runs every 45s and on foreground, so it only has to catch
+  what is new); tapping "Sync now" reads 300. Widening cannot duplicate anything —
+  every row is checked against processedIds/pendingIds before it is parsed.
+- **Help is real content, not a skeleton.** The 8 topics from
+  `client/src/pages/HelpPage.jsx` now live in `mobile/src/data/helpTopics.ts`, each
+  with what it does, numbered steps, an explicit "WHAT IT DOES NOT DO" box and where
+  the number comes from. Replaced the placeholder rows and the invented "EMAIL US",
+  "AI Financial Counselor NEW" and "v2.4.0 (Stable Release)".
+- **The version string was invented.** Profile read "AllowanceAI v2.4.0"; app.json
+  says 1.0.0. It now reads `Constants.expoConfig?.version`.
+- **Lint is clean.** The 5 unescaped-quote errors in the dead v1 screens are fixed with
+  typographic quotes.
+- Verified before handing back for a rebuild: mobile tsc 0 errors, eslint 0 errors,
+  `expo export --platform android` bundles (7.23 MB Hermes), server 177/177.
+
 Still to do:
-- Expenses / ai tabs still call v1 routes. Goals and profile are now mixed: the new
-  sections are v2, the gamification/UPI blocks on profile are still v1.
+- Expenses and ai tabs are on v2Client after all (checked, not assumed). Profile is
+  mixed on purpose: `v2.me()` is the part that must work, and the v1 gamification/UPI
+  calls sit in `Promise.allSettled` so they degrade to a toast instead of taking the
+  screen down.
+- Merchant extraction still falls back to the bank name on the two card-spend formats
+  that name the payee with no preposition ("...INR 599 05-12-25 BLINKIT Avl Lmt..."),
+  so the suggested category lands on Other. Left alone deliberately: a general
+  uppercase-token heuristic invents merchants out of SMS/BLOCK/UPI/AVL, and the
+  category and description are both editable in the confirm sheet before saving.
 - Not yet run on a physical device — needs an EAS development build, because
   `react-native-get-sms-android` is a native module Expo Go cannot load.
 
