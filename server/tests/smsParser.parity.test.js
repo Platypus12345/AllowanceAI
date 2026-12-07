@@ -114,6 +114,27 @@ const CORPUS = [
     amount: 112500,
     direction: 'debit',
   },
+  {
+    name: 'SBI bare amount, no currency token anywhere',
+    sender: 'AD-SBIUPI',
+    body: 'Dear UPI user A/C X8901 debited by 85.0 on date 04Dec25 trf to ZOMATO Refno 123456789012. If not u? call 1800111109.-SBI',
+    // SBI is the largest bank in the country and it writes the amount with no Rs, no
+    // INR and no rupee sign. Every amount pattern required a currency token, so this
+    // entire format returned null: no confirm sheet, no ingest, and no error to notice.
+    amount: 85,
+    direction: 'debit',
+    merchant: 'ZOMATO',
+  },
+  {
+    name: 'refundED, not refund',
+    sender: 'JD-PAYTMB',
+    body: 'Rs 150 refunded to your account XX2222 for order at MYNTRA on 03-12-25. UPI Ref 998877665544.',
+    // detectType tested /\brefund\b/, and the word boundary after "refund" does not
+    // match "refunded" -- so the commonest spelling of a refund was read as no
+    // transaction at all.
+    amount: 150,
+    direction: 'refund',
+  },
 ];
 
 // Messages that are NOT transactions. If either parser accepts one, the app queues
@@ -123,6 +144,14 @@ const NEGATIVE_CORPUS = [
   { name: 'promotional', sender: 'VM-ICICIB', body: 'Get a personal loan up to Rs.5,00,000 at 10.5% p.a. Apply now!' },
   { name: 'balance enquiry', sender: 'VK-HDFCBK', body: 'Avl Bal in a/c XX1234 is Rs.12,345.67 as on 05-Dec-26.' },
   { name: 'not a bank sender', sender: 'MUM', body: 'Rs.500 debited from a/c XX1234. Avl Bal Rs.1,000' },
+  // Negative control for the bare-amount pattern added for SBI. It keys off
+  // "<verb> by <number>", and "paid by" introduces a METHOD, not a figure -- if it
+  // ever starts reading a reference number or a date as the amount, this fails.
+  {
+    name: 'bare-amount pattern must not fire on a reference number',
+    sender: 'VK-HDFCBK',
+    body: 'Payment paid by UPI Refno 123456789012 for a/c XX1234 on 05-Dec-26.',
+  },
 ];
 
 describe('SMS parser parity — phone and server must read the same number', () => {

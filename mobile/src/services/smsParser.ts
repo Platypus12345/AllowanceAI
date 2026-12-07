@@ -45,7 +45,7 @@ function parseAmount(match: string | undefined): number | null {
 
 function detectType(body: string): SmsTransactionType | null {
   const b = body.toLowerCase();
-  if (/\b(refund|reversed|cashback|returned)\b/i.test(b)) return 'refund';
+  if (/\b(refund(?:ed)?|reversed|cashback|returned)\b/i.test(b)) return 'refund';
   if (/\b(debited|debit|spent|paid|withdrawn|deducted)\b/i.test(b)) return 'debit';
   if (/\b(credited|credit|received|deposited|added to)\b/i.test(b)) return 'credit';
   return null;
@@ -80,6 +80,18 @@ function withoutBalanceTail(body: string): string {
 // `\d` collapses to `d`, which silently turns [\d,] into [d,] and matches nothing.
 const AMOUNT_SRC = String.raw`(?:INR|Rs\.?|₹)\s*([\d,]+(?:\.\d{1,2})?)`;
 
+/**
+ * A bare amount with no currency token, directly after the verb.
+ *
+ * SBI -- the country's largest bank -- writes "A/C X8901 debited by 85.0 on date
+ * 04Dec25", with no Rs/INR/rupee sign anywhere in the message. Every pattern above
+ * needs a currency token, so this whole format parsed to null and the message was
+ * dropped on the floor: no confirm sheet, no ingest, and no error either.
+ *
+ * It is tried LAST, and only as "<verb> by <number>", so a message that does carry a
+ * currency-marked figure always wins. Requiring "by" immediately after the verb is
+ * what keeps this off the reference numbers and dates that follow.
+ */
 function extractAmountForType(body: string, type: SmsTransactionType): number | null {
   const focused = withoutBalanceTail(body);
   const verbs =
@@ -87,7 +99,7 @@ function extractAmountForType(body: string, type: SmsTransactionType): number | 
       ? 'debited|debit|spent|paid|withdrawn|deducted'
       : type === 'credit'
         ? 'credited|credit|received|deposited'
-        : 'refund|reversed|cashback|returned';
+        : 'refund(?:ed)?|reversed|cashback|returned';
 
   const before = focused.match(new RegExp(AMOUNT_SRC + String.raw`\s*(?:` + verbs + ')', 'i'));
   if (before?.[1]) return parseAmount(before[1]);
@@ -96,11 +108,33 @@ function extractAmountForType(body: string, type: SmsTransactionType): number | 
   if (after?.[1]) return parseAmount(after[1]);
 
   const generic = focused.match(new RegExp(AMOUNT_SRC, 'i'));
-  return generic ? parseAmount(generic[1]) : null;
+  if (generic?.[1]) return parseAmount(generic[1]);
+
+  const bare = focused.match(
+    new RegExp('(?:' + verbs + String.raw`)\s+by\s+([\d,]+(?:\.\d{1,2})?)`, 'i')
+  );
+  return bare ? parseAmount(bare[1]) : null;
+}
+
+/**
+ * The first prepositional capture that actually looks like a payee.
+ *
+ * MERCHANT_REGEX keys off "at|to|from|via|by", and "by" also introduces the AMOUNT in
+ * the SBI format ("debited by 85.0 on date 04Dec25 trf to ZOMATO"). Taking the first
+ * match there put the number 85 in the merchant field and sent the category to Other,
+ * when "trf to ZOMATO" was sitting right behind it. So walk the matches in order and
+ * skip any capture with no letter in it -- a payee is never a bare figure.
+ */
+function firstPayeeLikeMatch(body: string): RegExpMatchArray | null {
+  const global = new RegExp(MERCHANT_REGEX.source, 'gi');
+  for (const m of body.matchAll(global)) {
+    if (m[1] && /[A-Za-z]/.test(m[1])) return m;
+  }
+  return null;
 }
 
 function extractMerchant(body: string, upiId?: string): string {
-  const mer = body.match(MERCHANT_REGEX);
+  const mer = firstPayeeLikeMatch(body);
   if (mer?.[1]) return mer[1].trim().replace(/\s+/g, ' ');
   if (upiId) {
     const user = upiId.split('@')[0];
