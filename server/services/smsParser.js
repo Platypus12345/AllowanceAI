@@ -1,10 +1,10 @@
 // Unit-testable SMS parser (no Expo). Synthetic bank/UPI copy only.
 
 const MERCHANT_REGEX =
-  /(?:at|to|from|via|by)\s+([A-Za-z0-9\s\-_.]+?)(?:\s+on|\s+ref|\s+upi|\.|\s+Acct|\s+UPI|\s+via)/i;
+  /(?:at|to|from|via|by)\s+([A-Za-z0-9\s\-_.]+?)(?:\s+on|\s+ref|\s+upi|[.;,]|\s+Acct|\s+UPI|\s+via)/i;
 const UPI_REGEX = /([a-zA-Z0-9.\-_]+@[a-zA-Z]+)/;
 const BANK_HINTS =
-  /\b(HDFC|SBI|ICICI|AXIS|KOTAK|YES\s*BANK|BOI|PUNJAB\s*NATIONAL|PNB|UNION|PAYTM|GPAY|PHONEPE|AMAZON\s*PAY)\b/i;
+  /\b(HDFC|SBI|ICICI|AXIS|KOTAK|YES\s*BANK|BOI|PUNJAB\s*NATIONAL|PNB|UNION|CANARA|BANK\s*OF\s*BARODA|INDIAN\s*BANK|IDFC|RBL|INDUSIND|PAYTM|GPAY|PHONEPE|AMAZON\s*PAY)\b/i;
 
 const BANK_SENDER_IDS = [
   'HDFCBK',
@@ -22,6 +22,12 @@ const BANK_SENDER_IDS = [
   'UNIONB',
   'IDBIBK',
   'BARB0',
+  'CANBNK',
+  'CANARA',
+  'INDBNK',
+  'IDFCFB',
+  'RBLBNK',
+  'INDUSB',
 ];
 
 const BANK_SENDER_PREFIXES = ['VK-', 'VM-', 'VD-', 'BP-', 'AD-'];
@@ -39,16 +45,42 @@ function parseAmount(match) {
   return Number.isFinite(n) ? n : null;
 }
 
+/**
+ * "Dr." and "Cr." -- the abbreviations, not the words.
+ *
+ * Canara Bank (and several others) never write "debited" at all:
+ *   "Acct XXX930 Dr. INR 100.00 on 07/12/26 to Aditya Singh"
+ * No verb in the list matched, so a real debit scored as "not a transaction" and the
+ * message was dropped silently: no sheet, no notification, and a sync that truthfully
+ * reported "nothing new".
+ *
+ * They are matched ONLY when immediately followed by a currency token. A bare /\bdr\b/
+ * would read "paid to Dr. Sharma" as a debit marker, which is a real payee in a real
+ * SMS, so the currency token is what separates the abbreviation from the title.
+ */
+const DR_ABBREV = /\bdr\.?\s*(?:inr|rs\.?|₹)/i;
+const CR_ABBREV = /\bcr\.?\s*(?:inr|rs\.?|₹)/i;
+
 function detectType(body) {
   const b = body.toLowerCase();
   if (/\b(refund(?:ed)?|reversed|cashback|returned)\b/i.test(b)) return 'refund';
   if (/\b(debited|debit|spent|paid|withdrawn|deducted)\b/i.test(b)) return 'debit';
   if (/\b(credited|credit|received|deposited|added to)\b/i.test(b)) return 'credit';
+  if (DR_ABBREV.test(b)) return 'debit';
+  if (CR_ABBREV.test(b)) return 'credit';
   return null;
 }
 
+/**
+ * Drop everything from the closing balance onward.
+ *
+ * Canara writes "Bal INR 2,001.30" with no "Avl" in front of it, so the original
+ * pattern -- which required "avl" or "available" -- left the balance in the haystack.
+ * The balance is always a larger figure than the spend and always last, which is
+ * exactly how a 100 rupee debit gets read as 2,001.30.
+ */
 function withoutBalanceTail(body) {
-  return body.replace(/\b(?:avl(?:ailable)?\.?\s*bal(?:ance)?|available balance)\b[\s\S]*$/i, '');
+  return body.replace(/\b(?:avl(?:ailable)?\.?\s*)?bal(?:ance)?\b[\s\S]*$/i, '');
 }
 
 /**
@@ -67,9 +99,9 @@ function extractAmountForType(body, type) {
   const focused = withoutBalanceTail(body);
   const verbs =
     type === 'debit'
-      ? 'debited|debit|spent|paid|withdrawn|deducted'
+      ? 'debited|debit|spent|paid|withdrawn|deducted|dr\\.?'
       : type === 'credit'
-        ? 'credited|credit|received|deposited'
+        ? 'credited|credit|received|deposited|cr\\.?'
         : 'refund(?:ed)?|reversed|cashback|returned';
   const before = focused.match(
     new RegExp(`(?:INR|Rs\\.?|₹)\\s*([\\d,]+(?:\\.\\d{1,2})?)\\s*(?:${verbs})`, 'i')

@@ -157,6 +157,19 @@ const CORPUS = [
     direction: 'credit',
     merchant: '9123456789@paytm',
   },
+  {
+    name: 'Canara writes "Dr." and a bare "Bal", and was dropped entirely',
+    sender: 'VM-CANBNK-S',
+    body: 'Dear Customer, Acct XXX930 Dr. INR 100.00 on 07/12/26 to Aditya Singh; UPI: 634151596924; Bal INR 2,001.30.Not you?SMS BLOCKUPI to 9901771222-CanaraBank',
+    // A real message from a real phone, kept verbatim. It broke four things at once:
+    // no verb in the list matched "Dr."; the balance tail needed "Avl" before "Bal" so
+    // 2,001.30 stayed in the haystack; the payee is terminated by a semicolon, which
+    // was in neither the character class nor the terminator list; and CANBNK was in no
+    // bank table. The result was silent -- the scan truthfully reported "nothing new".
+    amount: 100,
+    direction: 'debit',
+    merchant: 'Aditya Singh',
+  },
 ];
 
 // Messages that are NOT transactions. If either parser accepts one, the app queues
@@ -166,6 +179,14 @@ const NEGATIVE_CORPUS = [
   { name: 'promotional', sender: 'VM-ICICIB', body: 'Get a personal loan up to Rs.5,00,000 at 10.5% p.a. Apply now!' },
   { name: 'balance enquiry', sender: 'VK-HDFCBK', body: 'Avl Bal in a/c XX1234 is Rs.12,345.67 as on 05-Dec-26.' },
   { name: 'not a bank sender', sender: 'MUM', body: 'Rs.500 debited from a/c XX1234. Avl Bal Rs.1,000' },
+  // Negative control for the "Dr."/"Cr." abbreviations. They are only read as debit and
+  // credit markers when a currency token follows, precisely so that paying a DOCTOR is
+  // not mistaken for a debit marker. If that guard is ever loosened, this fails.
+  {
+    name: 'Dr. as a title, not a debit marker',
+    sender: 'VK-HDFCBK',
+    body: 'Appointment confirmed with Dr. Sharma on 09-Dec-26. Reply STOP to opt out.',
+  },
   // Negative control for the bare-amount pattern added for SBI. It keys off
   // "<verb> by <number>", and "paid by" introduces a METHOD, not a figure -- if it
   // ever starts reading a reference number or a date as the amount, this fails.
