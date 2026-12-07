@@ -252,7 +252,7 @@ export function toV1Shape(s: DashboardSummary): V1ShapedStats {
           projectedLeftover: h.remaining,
           leftoverMessage: `₹${Math.round(h.remaining)} remaining this month, ${h.daysLeft} day${
             h.daysLeft === 1 ? '' : 's'
-          } left.`,
+          } left including today.`,
           ringColor: RING[status],
           dailyLimit: h.safeToSpendPerDay,
         }

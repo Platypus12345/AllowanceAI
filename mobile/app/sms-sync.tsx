@@ -123,7 +123,13 @@ export default function SMSSyncScreen() {
            <View style={styles.toggleBlur}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.toggleTitle}>Enable SMS Tracking</Text>
-                <Text style={styles.toggleLabel}>REAL-TIME SYNC</Text>
+                {/* Not "REAL-TIME SYNC", which this is not and cannot be without a native
+                    SMS_RECEIVED broadcast receiver. Open, it scans every 45s; closed,
+                    Android's background fetch has a 5 minute floor and Doze routinely
+                    stretches that past 15. Promising real-time is what made a working
+                    scan look broken: the user paid, waited for a notification that was
+                    never coming that fast, and concluded nothing worked. */}
+                <Text style={styles.toggleLabel}>CHECKS EVERY FEW MINUTES</Text>
               </View>
               <Switch
                 value={autoSmsEnabled}
