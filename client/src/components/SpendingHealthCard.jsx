@@ -159,6 +159,61 @@ function AllowanceForm({ current, onSaved, onCancel, compact = false }) {
   );
 }
 
+/**
+ * The plan rate beside the adjusted rate — the fix for a moving goalpost.
+ *
+ * `safeToSpendPerDay` is recomputed every day from what is left, so a heavy day lowers it
+ * and the lower figure is then presented as if it had always been the plan. The user never
+ * sees what the day cost: the target simply moves and still looks achievable. The plan rate
+ * (budget ÷ days in the month) never moves, so the gap between the two IS the feedback,
+ * and it is arithmetic the user already has rather than a new invented number.
+ *
+ * Symmetrical by design: an underspent week pushes the adjusted rate above the plan rate,
+ * which is slack the user earned and should be able to see.
+ *
+ * Renders nothing against an older API that has no `planRatePerDay`, rather than showing
+ * a comparison against 0.
+ */
+function PaceComparison({ health }) {
+  const plan = Number(health.planRatePerDay);
+  if (!Number.isFinite(plan) || plan <= 0 || health.exhausted) return null;
+
+  const now = Number(health.safeToSpendPerDay) || 0;
+  const delta = now - plan;
+  // Under a rupee a day either way is rounding, not a change in pace.
+  const flat = Math.abs(delta) < 1;
+
+  return (
+    <div className="mt-4 border-t-[length:var(--border-width)] border-ink/30 pt-3">
+      <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+        <span className="text-xs">
+          <span className="font-bold uppercase tracking-widest">Planned </span>
+          <span className="font-mono">{money(plan)}/day</span>
+        </span>
+        <span className="text-xs">
+          <span className="font-bold uppercase tracking-widest">Now </span>
+          <span className="font-mono">{money(now)}/day</span>
+        </span>
+      </div>
+      <p className="mt-1.5 text-xs">
+        {flat ? (
+          "You're tracking your original plan."
+        ) : delta < 0 ? (
+          <>
+            Spending so far has pulled your daily pace down by{' '}
+            <span className="font-bold">{money(Math.abs(delta))}/day</span>.
+          </>
+        ) : (
+          <>
+            Spending under your plan has freed up an extra{' '}
+            <span className="font-bold">{money(delta)}/day</span>.
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
 export default function SpendingHealthCard({ health, onChanged }) {
   const [showWhy, setShowWhy] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -173,16 +228,23 @@ export default function SpendingHealthCard({ health, onChanged }) {
 
   const statusTag = STATUS_TAG[health.status] ?? '';
 
+  // Today has already gone past its share. `safeToSpendToday` is clamped at 0, so leading
+  // with it would render a 4,808 overspend and a day that landed exactly on target as the
+  // same "₹0" — the clamp is correct as an instruction but it hides the magnitude. When
+  // there is an overage the card leads with that number instead, and says so in the label.
+  const over = Number(health.overToday) || 0;
+  const isOver = over > 0 && !health.exhausted;
+
   return (
     <div className="nb-block nb-block-focal p-5 sm:p-6">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <p className="nb-label mb-0">Safe to spend today</p>
+        <p className="nb-label mb-0">{isOver ? "Over today's share" : 'Safe to spend today'}</p>
         <span className={`nb-tag ${statusTag}`}>TODAY: {health.statusLabel}</span>
       </div>
 
       {/* The one hero number on the screen. */}
       <p className="mt-2 font-display text-5xl leading-none tracking-tight sm:text-6xl">
-        {money(health.safeToSpendToday)}
+        {isOver ? `− ${money(over)}` : money(health.safeToSpendToday)}
       </p>
 
       <p className="mt-3 text-sm">
@@ -196,6 +258,8 @@ export default function SpendingHealthCard({ health, onChanged }) {
           </>
         )}
       </p>
+
+      <PaceComparison health={health} />
 
       {health.spentToday > 0 && !health.exhausted ? (
         <p className="mt-1 text-xs">
@@ -275,6 +339,12 @@ export default function SpendingHealthCard({ health, onChanged }) {
               <dt className="inline font-bold">This month: </dt>
               <dd className="inline font-mono">{health.explain.calculation}</dd>
             </div>
+            {health.explain.planCalculation ? (
+              <div>
+                <dt className="inline font-bold">Original plan: </dt>
+                <dd className="inline font-mono">{health.explain.planCalculation}</dd>
+              </div>
+            ) : null}
             <div>
               <dt className="inline font-bold">Basis: </dt>
               <dd className="inline">{health.explain.basisLabel}</dd>
