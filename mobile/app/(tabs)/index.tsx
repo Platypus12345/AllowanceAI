@@ -39,6 +39,7 @@ import type { V1ShapedStats, V2Transaction } from '@/src/api/v2Client';
 import TopAppBar, { useTopBarHeight } from '@/components/TopAppBar';
 import Block from '@/components/ui/Block';
 import RecurringCharges from '@/components/RecurringCharges';
+import SpendCalendar from '@/components/SpendCalendar';
 import { Colors, Fonts, Type, Space, Wash } from '@/constants/theme';
 import { useAuth } from '@/src/context/AuthContext';
 
@@ -251,6 +252,9 @@ export default function DashboardScreen() {
         ) : null}
 
         {/* ── Repeating charges ──────────────────────────────────────────── */}
+        <Text style={styles.sectionTitle}>Your month, day by day</Text>
+        <SpendCalendar refreshToken={stats} />
+
         <RecurringCharges />
 
         {/* ── Recent transactions ────────────────────────────────────────── */}
