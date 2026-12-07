@@ -28,6 +28,7 @@ import {
 } from '@/src/services/smsStorage';
 import {
   scanInboxForNewTransactions,
+  SCAN_WINDOW_MANUAL,
   registerSmsBackgroundFetch,
   unregisterSmsBackgroundFetch,
   notifyNewBankSms,
@@ -183,7 +184,9 @@ export function SMSProvider({ children }: { children: React.ReactNode }) {
     const proc = new Set(await loadProcessedIds());
     const pendRows = await loadPendingQueue();
     const pendIds = new Set(pendRows.map((p) => p.smsId));
-    const items = await scanInboxForNewTransactions(proc, pendIds);
+    // A manual sync looks back further than the background scan -- see the window
+    // constants in smsListener.android.ts for why.
+    const items = await scanInboxForNewTransactions(proc, pendIds, SCAN_WINDOW_MANUAL);
     if (items.length === 0) return { status: 'ok', found: 0 };
 
     let nextPending = [...pendRows];

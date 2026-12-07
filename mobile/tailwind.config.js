@@ -3,7 +3,11 @@ module.exports = {
   content: [
     "./App.{js,jsx,ts,tsx}",
     "./app/**/*.{js,jsx,ts,tsx}",
-    "./components/**/*.{js,jsx,ts,tsx}"
+    "./components/**/*.{js,jsx,ts,tsx}",
+    // src/ was missing here, so every className under src/components rendered with NO
+    // styles at all -- the SMS confirm sheet lost all its padding and sat flush against
+    // the screen edge. NativeWind v2 only generates classes it finds via these globs.
+    "./src/**/*.{js,jsx,ts,tsx}"
   ],
   theme: {
     extend: {

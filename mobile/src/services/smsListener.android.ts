@@ -57,9 +57,25 @@ function listInbox(maxCount: number): Promise<Record<string, unknown>[]> {
   });
 }
 
+/**
+ * How many of the most recent inbox messages a scan reads.
+ *
+ * BACKGROUND is deliberately small: that scan runs on a timer and on every foreground,
+ * so it only has to catch what arrived since the last one. MANUAL is large because a
+ * person tapping "Sync now" is asking us to look back -- on a phone with a normal
+ * amount of OTP and promo traffic, the 25 newest messages can easily contain no bank
+ * SMS at all, which makes a working parser look broken.
+ *
+ * Widening the window is cheap and cannot create duplicates: every row is checked
+ * against processedIds/pendingIds before it is parsed.
+ */
+export const SCAN_WINDOW_BACKGROUND = 50;
+export const SCAN_WINDOW_MANUAL = 300;
+
 export async function scanInboxForNewTransactions(
   processedIds: Set<string>,
-  pendingIds: Set<string>
+  pendingIds: Set<string>,
+  maxCount: number = SCAN_WINDOW_BACKGROUND
 ): Promise<ParsedBankSms[]> {
   if (Platform.OS !== 'android') return [];
 
@@ -68,7 +84,7 @@ export async function scanInboxForNewTransactions(
 
   let rows: Record<string, unknown>[];
   try {
-    rows = await listInbox(25);
+    rows = await listInbox(maxCount);
   } catch {
     return [];
   }
