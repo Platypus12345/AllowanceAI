@@ -100,6 +100,13 @@ export default function DashboardV2Page() {
     load();
   }, [load]);
 
+  // A failed ACTION is not a failed LOAD, and conflating them was a real bug: a delete
+  // that 404'd wrote to `error`, which renders a "Could not load / Retry" block where the
+  // dashboard should be — so one failed button blanked a page whose data had loaded fine.
+  // Action failures get their own state, shown as a notice beside the content it belongs
+  // to, and cleared on the next successful action.
+  const [actionError, setActionError] = useState(null);
+
   // Deleting a budget or goal is destructive and not undoable, so it confirms first.
   // Spending history is never touched — only the target it was measured against.
   const remove = useCallback(
@@ -110,10 +117,11 @@ export default function DashboardV2Page() {
       );
       if (!ok) return;
       try {
+        setActionError(null);
         await api.delete(`/${resource}/${id}`);
         load({ fresh: true });
       } catch (err) {
-        setError(err.response?.data?.error || `Could not delete that ${noun}.`);
+        setActionError(err.response?.data?.error || `Could not delete that ${noun}.`);
       }
     },
     [load]
@@ -132,10 +140,20 @@ This cannot be undone. Your totals and the assistant will both stop counting it.
       );
       if (!ok) return;
       try {
+        setActionError(null);
         await api.delete(`/transactions/${t.id}`);
         load({ fresh: true });
       } catch (err) {
-        setError(err.response?.data?.error || 'Could not delete that transaction.');
+        // A 404 on the route itself (not the id) means this browser is newer than the
+        // deployed API — the button shipped with the web build before the route shipped
+        // with the server. Saying "try again" would be wrong; nothing the user does fixes
+        // a deploy that has not happened.
+        const detail = err.response?.data?.error || '';
+        setActionError(
+          /No such API route/i.test(detail)
+            ? 'Deleting is not available on the server yet — it is in the next API deploy.'
+            : detail || 'Could not delete that transaction.'
+        );
       }
     },
     [load]
@@ -217,6 +235,14 @@ This cannot be undone. Your totals and the assistant will both stop counting it.
             <button onClick={() => load({ fresh: true })} className="nb-btn mt-3 text-sm">
               Retry
             </button>
+          </div>
+        ) : null}
+
+        {actionError ? (
+          <div className="nb-block nb-block-flat p-3">
+            <p className="text-sm">
+              <span className="nb-tag nb-tag-coral">{actionError}</span>
+            </p>
           </div>
         ) : null}
 
