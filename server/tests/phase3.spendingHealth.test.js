@@ -83,6 +83,65 @@ describe('Phase 3 — safe-to-spend arithmetic (pure, no database)', () => {
     assert.ok(h.projectedMonthEndBalance > 5000, h.projectedMonthEndBalance);
   });
 
+  test('the plan rate is fixed for the month and does not move when spending does', () => {
+    // MID_JUNE: June has 30 days, so the plan rate is 10000 / 30 regardless of spending.
+    const untouched = computeSpendingHealth({ allowance: 10000, now: MID_JUNE });
+    const heavy = computeSpendingHealth({
+      allowance: 10000,
+      monthSpend: 8000,
+      todaySpend: 8000,
+      now: MID_JUNE,
+    });
+
+    assert.equal(untouched.planRatePerDay, 333.33, '10000 / 30 days in June');
+    assert.equal(
+      heavy.planRatePerDay,
+      untouched.planRatePerDay,
+      'the plan rate is what was planned; spending must not rewrite it',
+    );
+
+    // Meanwhile the ADJUSTED rate does move, and that gap is the whole point: without the
+    // fixed rate beside it, 125/day would read as though it had always been the plan.
+    assert.equal(heavy.safeToSpendPerDay, 125); // 2000 / 16
+    assert.ok(
+      heavy.safeToSpendPerDay < heavy.planRatePerDay,
+      'overspending must show up as a pace below plan, not as a silently redefined plan',
+    );
+
+    // And it reads the other way: underspending frees up more than was planned.
+    const frugal = computeSpendingHealth({ allowance: 10000, monthSpend: 1000, now: MID_JUNE });
+    assert.ok(
+      frugal.safeToSpendPerDay > frugal.planRatePerDay,
+      'an underspent month earns slack above the plan rate',
+    );
+  });
+
+  test('spending past the daily share reports the overage, which the clamp alone hides', () => {
+    const onTarget = computeSpendingHealth({
+      allowance: 10000,
+      monthSpend: 500,
+      todaySpend: 500, // exactly today's share: 9500 / 16 = 593.75, so still under
+      now: MID_JUNE,
+    });
+    assert.equal(onTarget.overToday, 0);
+
+    const blownOut = computeSpendingHealth({
+      allowance: 10000,
+      monthSpend: 5200,
+      todaySpend: 5000,
+      now: MID_JUNE,
+    });
+
+    // Both of these render as "0 safe to spend today" — which is why `overToday` exists.
+    assert.equal(blownOut.safeToSpendToday, 0);
+    assert.equal(blownOut.safeToSpendPerDay, 300); // 4800 / 16
+    assert.equal(blownOut.overToday, 4700, '5000 spent against a 300 share');
+    assert.ok(
+      blownOut.overToday > 0,
+      'a day 4700 over and a day exactly on target must not read identically',
+    );
+  });
+
   test('a user who has spent everything is never reported as safe (the v1 defect)', () => {
     const h = computeSpendingHealth({
       allowance: 5000,
@@ -171,6 +230,8 @@ describe('Phase 3 — safe-to-spend arithmetic (pure, no database)', () => {
     assert.equal(h.safetyScore, null);
     assert.equal(h.status, null);
     assert.equal(h.safeToSpendPerDay, null);
+    assert.equal(h.planRatePerDay, null, 'no budget means no plan rate to show either');
+    assert.equal(h.overToday, null);
     assert.equal(h.remaining, null);
     assert.match(h.message, /Set a monthly allowance/);
 

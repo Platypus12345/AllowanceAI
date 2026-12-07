@@ -125,8 +125,10 @@ function computeSpendingHealth({
       daysInMonth,
       daysElapsed,
       daysLeft,
+      planRatePerDay: null,
       safeToSpendPerDay: null,
       safeToSpendToday: null,
+      overToday: null,
       spentToday: round2(todaySpend),
       avgDailySpend: round2(avgDailySpend),
       projectedMonthEndBalance: null,
@@ -145,12 +147,34 @@ function computeSpendingHealth({
   const remaining = budget - monthSpend;
   const exhausted = remaining <= 0;
 
+  // The rate the month was PLANNED at, over every day of the month. This one never moves:
+  // it does not know about spending and is the same figure on the 1st and the 28th.
+  //
+  // It exists because `safeToSpendPerDay` alone is a moving goalpost. That figure is
+  // recomputed from what is left, so overspending silently LOWERS it and the new, smaller
+  // number is presented as though it were always the plan. The user is never shown what a
+  // heavy day cost them — the target just quietly moves and still reads as achievable.
+  // Holding the plan rate next to it makes the cost legible: "you planned 323/day, you are
+  // now on 192/day" is the same arithmetic as before, with the consequence left visible.
+  // It reads the other way too — an underspent week pushes the adjusted rate ABOVE the
+  // plan rate, which is earned slack rather than a number with no reference point.
+  const planRatePerDay = budget / daysInMonth;
+
   // Per-day allocation of what is left. Floored at 0: a negative "safe to spend" is not
   // a meaningful instruction, and the `exhausted` status already carries that news.
   const safeToSpendPerDay = Math.max(0, remaining / daysLeft);
 
   // What is still spendable *today* after what has already gone out today.
   const safeToSpendToday = Math.max(0, safeToSpendPerDay - todaySpend);
+
+  // How far past today's share the day has already gone, as a positive number.
+  //
+  // `safeToSpendToday` is clamped at 0, which collapses two very different days into the
+  // same reading: spending exactly today's share and spending 5,000 over it both render
+  // as "0 safe to spend today". The clamp is right for an instruction — you may not spend
+  // a negative amount — but it throws away the magnitude, so the overage is carried here
+  // instead and the card leads with it when it is non-zero.
+  const overToday = Math.max(0, todaySpend - safeToSpendPerDay);
 
   // Where the month ends if the current pace continues.
   const projectedMonthEndBalance = remaining - avgDailySpend * daysLeft;
@@ -180,8 +204,10 @@ function computeSpendingHealth({
     daysInMonth,
     daysElapsed,
     daysLeft,
+    planRatePerDay: round2(planRatePerDay),
     safeToSpendPerDay: round2(safeToSpendPerDay),
     safeToSpendToday: round2(safeToSpendToday),
+    overToday: round2(overToday),
     spentToday: round2(todaySpend),
     avgDailySpend: round2(avgDailySpend),
     projectedMonthEndBalance: round2(projectedMonthEndBalance),
@@ -198,6 +224,9 @@ function computeSpendingHealth({
       calculation: `₹${Math.round(remaining).toLocaleString('en-IN')} ÷ ${daysLeft} ${
         daysLeft === 1 ? 'day' : 'days'
       } = ₹${Math.round(safeToSpendPerDay).toLocaleString('en-IN')}/day`,
+      planCalculation: `₹${Math.round(budget).toLocaleString('en-IN')} ÷ ${daysInMonth} days = ₹${Math.round(
+        planRatePerDay,
+      ).toLocaleString('en-IN')}/day planned`,
       basisLabel:
         basis === 'allowance'
           ? 'Based on your monthly allowance'
