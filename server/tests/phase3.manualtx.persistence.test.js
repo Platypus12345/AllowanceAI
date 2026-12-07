@@ -307,6 +307,73 @@ describe('Phase 3 — manual transaction entry against live Postgres', () => {
     );
   });
 
+  test('deleting a transaction removes the row AND its assistant embedding', async () => {
+    const user = await makeUser('delete');
+
+    const created = await user.api('/api/transactions', {
+      method: 'POST',
+      body: JSON.stringify({ amount: 420, merchant: 'Delete Me Cafe' }),
+    });
+    assert.equal(created.status, 201, created.text);
+    const txId = created.body.transaction.id;
+
+    // Stand in for what the indexer writes. The point of the test is the cleanup, not
+    // whether ai-service happened to be reachable when the row was created.
+    await verifyClient.$executeRawUnsafe(
+      `INSERT INTO documents (user_id, source_type, source_id, chunk_text)
+       VALUES ($1::uuid, 'transaction_summary', $2::uuid, 'spent 420 at Delete Me Cafe')`,
+      user.id,
+      txId
+    );
+
+    const del = await user.api(`/api/transactions/${txId}`, { method: 'DELETE' });
+    assert.equal(del.status, 204, del.text);
+
+    const rows = await verifyClient.$queryRawUnsafe(
+      'SELECT id FROM transactions WHERE id = $1::uuid',
+      txId
+    );
+    assert.equal(rows.length, 0, 'the transaction row is gone from Postgres');
+
+    // The one that matters. Without the documents cleanup the assistant keeps citing a
+    // transaction that no longer appears in any total, so the dashboard and the assistant
+    // disagree — exactly what this product promises they never do.
+    const docs = await verifyClient.$queryRawUnsafe(
+      'SELECT id FROM documents WHERE source_id = $1::uuid',
+      txId
+    );
+    assert.equal(docs.length, 0, 'the embedding was left behind; the assistant can still cite it');
+  });
+
+  test('a transaction belonging to someone else is 404, not 403, and survives', async () => {
+    const owner = await makeUser('delowner');
+    const stranger = await makeUser('delstranger');
+
+    const created = await owner.api('/api/transactions', {
+      method: 'POST',
+      body: JSON.stringify({ amount: 99, merchant: 'Not Yours' }),
+    });
+    assert.equal(created.status, 201, created.text);
+    const txId = created.body.transaction.id;
+
+    const attempt = await stranger.api(`/api/transactions/${txId}`, { method: 'DELETE' });
+    // 403 would confirm the id exists, which is a membership oracle over another user's
+    // spending. 404 is the same answer the stranger gets for an id that never existed.
+    assert.equal(attempt.status, 404, 'must not confirm that another user owns this id');
+
+    const rows = await verifyClient.$queryRawUnsafe(
+      'SELECT id FROM transactions WHERE id = $1::uuid',
+      txId
+    );
+    assert.equal(rows.length, 1, 'the owner still has their transaction');
+  });
+
+  test('a malformed id is a 400, not a 500 from Prisma', async () => {
+    const user = await makeUser('delbadid');
+    const res = await user.api('/api/transactions/not-a-uuid', { method: 'DELETE' });
+    assert.equal(res.status, 400, res.text);
+  });
+
   test('a category belonging to another user is rejected, and nothing is written', async () => {
     const owner = await makeUser('owner');
     const stranger = await makeUser('stranger');

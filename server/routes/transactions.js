@@ -92,6 +92,72 @@ router.get('/recurring', async (req, res) => {
 // Manual entry — the only way to add a transaction from the web client.
 // `direction` follows the parser convention: debit is stored positive (a spend),
 // credit negative, so spend SUMs stay comparable across sms / setu_aa / manual.
+/** A transaction id is a uuid. Checked here so a malformed path segment is a clean 400
+ *  rather than a Prisma error surfacing as a 500. */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Delete one transaction.
+ *
+ * Three things have to happen together, and the second is the one that is easy to miss.
+ *
+ * 1. The row goes, scoped to `req.userId`. A transaction belonging to someone else is
+ *    reported as 404, not 403: a 403 would confirm the id exists, which is a membership
+ *    oracle over other people's spending.
+ *
+ * 2. Its `documents` rows go with it. Those hold the embedded sentence the assistant
+ *    retrieves, and nothing in the schema links them to `transactions` by foreign key —
+ *    the link is the loose `(user_id, source_type, source_id)` triple the indexer writes.
+ *    So a plain delete leaves the embedding behind, and the assistant goes on citing a
+ *    transaction that no longer exists, with a number that no longer appears in any
+ *    total. That is worse than not deleting at all: the dashboard and the assistant
+ *    would disagree, which is the one thing this product promises they never do.
+ *
+ * 3. Both happen in ONE database transaction, so there is no window where the row is gone
+ *    and its embedding is not.
+ *
+ * Deliberately a hard delete, not a soft one. `is_duplicate_flag` already covers "keep it
+ * but exclude it"; an explicit delete means the user is saying this never happened, and a
+ * hidden row they cannot see or recover is just a leak with extra steps.
+ */
+router.delete('/:id', async (req, res) => {
+  const { id } = req.params;
+
+  if (!UUID_RE.test(id)) {
+    return res.status(400).json({ error: 'Invalid transaction id' });
+  }
+
+  try {
+    const existing = await prisma.transaction.findFirst({
+      where: { id, userId: req.userId },
+      select: { id: true },
+    });
+    if (!existing) {
+      return res.status(404).json({ error: 'Transaction not found' });
+    }
+
+    await prisma.$transaction([
+      // Raw SQL because `documents` is half-owned by ai-service and its vector/tsvector
+      // columns are `Unsupported` in the Prisma schema, so there is no typed delegate for
+      // it. Parameterised, not interpolated.
+      prisma.$executeRaw`
+        DELETE FROM documents
+        WHERE user_id = ${req.userId}::uuid
+          AND source_id = ${id}::uuid
+      `,
+      prisma.transaction.delete({ where: { id } }),
+    ]);
+
+    await invalidateSummary(req.userId);
+    publishToUser(req.userId, { type: 'transaction.deleted', id });
+
+    return res.status(204).end();
+  } catch (error) {
+    console.error('Delete transaction failed:', error);
+    return res.status(500).json({ error: 'Could not delete that transaction' });
+  }
+});
+
 router.post('/', async (req, res) => {
   try {
     const { amount, merchant, categoryId, occurredAt, direction, rawText } = req.body || {};
