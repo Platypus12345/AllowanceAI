@@ -72,10 +72,30 @@ function listInbox(maxCount: number): Promise<Record<string, unknown>[]> {
 export const SCAN_WINDOW_BACKGROUND = 50;
 export const SCAN_WINDOW_MANUAL = 300;
 
+/**
+ * How far back a message may be dated and still be offered, and how many to offer.
+ *
+ * The window above is a count of MESSAGES, not a span of time, and on its own it was
+ * the wrong control entirely: reading 300 inbox messages on a phone with light SMS
+ * traffic reaches back months, so a sync surfaced genuine but ancient transactions and
+ * asked the user to confirm spending they did last year. Confirming those would write
+ * them into this month's totals and quietly wreck the budget.
+ *
+ * So age is now the real filter and the count is just an upper bound on how much of the
+ * inbox we are willing to read. MAX_RESULTS caps what a single sync offers, because a
+ * confirm-one-at-a-time queue of thirty is not a thing anyone works through.
+ */
+export const SCAN_MAX_AGE_DAYS = 30;
+export const SCAN_MAX_RESULTS = 5;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 export async function scanInboxForNewTransactions(
   processedIds: Set<string>,
   pendingIds: Set<string>,
-  maxCount: number = SCAN_WINDOW_BACKGROUND
+  maxCount: number = SCAN_WINDOW_BACKGROUND,
+  maxAgeDays: number = SCAN_MAX_AGE_DAYS,
+  maxResults: number = SCAN_MAX_RESULTS
 ): Promise<ParsedBankSms[]> {
   if (Platform.OS !== 'android') return [];
 
@@ -90,6 +110,7 @@ export async function scanInboxForNewTransactions(
   }
 
   const found: ParsedBankSms[] = [];
+  const oldestAllowed = Date.now() - maxAgeDays * DAY_MS;
 
   for (const row of rows) {
     const _id = row._id;
@@ -100,11 +121,19 @@ export async function scanInboxForNewTransactions(
 
     if (!sid || processedIds.has(sid) || pendingIds.has(sid)) continue;
 
+    // A message with no usable timestamp is skipped rather than assumed recent: date 0
+    // would otherwise sail past the cutoff as 1970 and land in the queue.
+    if (!date || date < oldestAllowed) continue;
+
     const parsed = parseSMS(body, address, sid, date);
     if (parsed) found.push(parsed);
   }
 
-  return found;
+  // Newest first, then capped. The SMS provider usually returns date DESC already, but
+  // "usually" is not something to hand the user's budget to -- sort explicitly, or the
+  // cap keeps an arbitrary five rather than the latest five.
+  found.sort((a, b) => b.date - a.date);
+  return found.slice(0, maxResults);
 }
 
 async function mergePendingAndMaybeNotify(items: ParsedBankSms[]): Promise<void> {

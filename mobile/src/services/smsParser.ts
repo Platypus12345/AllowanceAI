@@ -133,13 +133,38 @@ function firstPayeeLikeMatch(body: string): RegExpMatchArray | null {
   return null;
 }
 
+/**
+ * The payee in a card-spend SMS, which names it with no preposition at all:
+ *   "Spent Card no. XX4455 INR 599 05-12-25 BLINKIT Avl Lmt INR 24401"
+ * MERCHANT_REGEX keys off "at|to|from|via|by" and there is none here, so this whole
+ * family fell through to the 'Transaction' placeholder while the merchant sat in plain
+ * sight. Anchored between the date and the balance/limit tail, which is what makes it
+ * specific enough not to grab the card number or the SMS-BLOCK instructions.
+ */
+const CARD_MERCHANT_REGEX =
+  /\b\d{2}[-/]\d{2}[-/]\d{2,4}\s+([A-Za-z][A-Za-z0-9\s&.\-]{1,30}?)\s+(?:avl|available)\b/i;
+
+/**
+ * A UPI handle's local part, but only when it reads as a name.
+ *
+ * Half of India's UPI ids are the phone number ("9123456789@paytm"), and using that as
+ * the description put a bare 10-digit number in front of the user where a payee should
+ * be -- it looks like noise even though it is the real counterparty. When there is no
+ * name in the handle the FULL id is used instead, because "9123456789@paytm" at least
+ * reads as an identifier rather than a random figure.
+ */
+function upiLocalPartAsName(upiId: string): string {
+  const local = upiId.split('@')[0] || '';
+  if (!/[A-Za-z]/.test(local)) return upiId;
+  return local.replace(/[._-]/g, ' ');
+}
+
 function extractMerchant(body: string, upiId?: string): string {
   const mer = firstPayeeLikeMatch(body);
   if (mer?.[1]) return mer[1].trim().replace(/\s+/g, ' ');
-  if (upiId) {
-    const user = upiId.split('@')[0];
-    return user?.replace(/[._-]/g, ' ') || 'Unknown';
-  }
+  const card = body.match(CARD_MERCHANT_REGEX);
+  if (card?.[1]) return card[1].trim().replace(/\s+/g, ' ');
+  if (upiId) return upiLocalPartAsName(upiId);
   const bank = body.match(BANK_HINTS);
   return bank?.[1]?.trim() || 'Transaction';
 }

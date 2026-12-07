@@ -12,9 +12,11 @@ import {
   Platform,
 } from 'react-native';
 import { Building2, X } from 'lucide-react-native';
+import { MaterialIcons } from '@expo/vector-icons';
 import type { ParsedBankSms } from '@/src/types/sms';
 import type { ExpenseCategory } from '@/src/api/budgetClient';
 import { formatINRDecimal } from '@/src/lib/formatINR';
+import { formatDateTime, formatRelativeDay, formatTime } from '@/src/lib/formatDate';
 import { Colors, Fonts, Type, Space, Brutal, Wash } from '@/constants/theme';
 
 const { height: SCREEN_H } = Dimensions.get('window');
@@ -63,6 +65,13 @@ export function SMSConfirmSheet({
   if (!parsed) return null;
 
   const fmt = formatINRDecimal(parsed.amount);
+
+  // When it happened, from the SMS's own timestamp. Shown because a queued message is
+  // not necessarily a recent one, and confirming a months-old transaction writes it
+  // into THIS month's totals -- the date is the only thing that tells the user before
+  // they tap, rather than after.
+  const whenRelative = `${formatRelativeDay(parsed.date)}${formatTime(parsed.date) ? ` at ${formatTime(parsed.date)}` : ''}`;
+  const whenExact = formatDateTime(parsed.date);
 
   const subline = parsed.upiId
     ? `via UPI · ${parsed.upiId}`
@@ -131,6 +140,13 @@ export function SMSConfirmSheet({
               </View>
               <Text style={styles.merchant}>{parsed.merchant}</Text>
               <Text style={styles.subline}>{subline}</Text>
+              <View style={styles.whenRow}>
+                <MaterialIcons name="schedule" size={14} color={Colors.onSurface} />
+                <Text style={styles.whenText}>{whenRelative}</Text>
+              </View>
+              {whenRelative.startsWith('Today') || whenRelative.startsWith('Yesterday') ? null : (
+                <Text style={styles.whenExact}>{whenExact}</Text>
+              )}
             </View>
 
             {isSpend && (
@@ -278,6 +294,29 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: Space.stackTight,
     textAlign: 'center',
+  },
+
+  whenRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: Space.gutter,
+    paddingHorizontal: Space.gutter,
+    paddingVertical: 4,
+    backgroundColor: Wash.soft,
+    borderWidth: 1,
+    borderColor: Colors.outline,
+  },
+  whenText: {
+    color: Colors.onSurface,
+    fontFamily: Fonts.plusBold,
+    fontSize: 12,
+  },
+  whenExact: {
+    color: Colors.onSurfaceVariant,
+    fontFamily: Fonts.plus,
+    fontSize: 11,
+    marginTop: Space.stackTight,
   },
 
   field: { marginBottom: 20 },

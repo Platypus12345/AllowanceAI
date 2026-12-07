@@ -135,6 +135,28 @@ const CORPUS = [
     amount: 150,
     direction: 'refund',
   },
+  {
+    name: 'card spend names the payee with no preposition',
+    sender: 'VK-AXISBK',
+    body: 'Spent Card no. XX4455 INR 599 05-12-25 BLINKIT Avl Lmt INR 24401',
+    // MERCHANT_REGEX keys off "at|to|from|via|by" and this format has none, so the
+    // merchant used to come out as the 'Transaction' placeholder while BLINKIT sat in
+    // plain sight -- and the suggested category went to Other with it.
+    amount: 599,
+    direction: 'debit',
+    merchant: 'BLINKIT',
+  },
+  {
+    name: 'UPI handle that is a phone number, not a name',
+    sender: 'VM-KOTAKB',
+    body: 'Received Rs.5000.00 in your Kotak Bank AC X1111 from 9123456789@paytm on 01-12-25. UPI Ref 445566778899.',
+    // The local part of a UPI id is very often the phone number. Using it bare put a
+    // 10-digit figure where the payee goes, which reads as noise even though it is the
+    // real counterparty; the full handle at least reads as an identifier.
+    amount: 5000,
+    direction: 'credit',
+    merchant: '9123456789@paytm',
+  },
 ];
 
 // Messages that are NOT transactions. If either parser accepts one, the app queues
@@ -183,6 +205,12 @@ describe('SMS parser parity — phone and server must read the same number', () 
       if (c.amount != null) {
         assert.equal(srv.amount, c.amount, 'and it is the amount a human reads');
         assert.equal(srv.direction, c.direction);
+      }
+      // Only a few cases pin the merchant: it is the description the user is shown and
+      // offered as a default, so where a format used to produce a placeholder or a bare
+      // reference number, say what it must produce now.
+      if (c.merchant != null) {
+        assert.equal(srv.merchant, c.merchant, 'and it is the payee a human reads');
       }
     });
   }
