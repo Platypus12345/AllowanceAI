@@ -79,6 +79,26 @@ Notifications.setNotificationHandler({
   }),
 });
 
+/**
+ * The server's own message, not axios's.
+ *
+ * `e.message` on an axios error is "Request failed with status code 422", which names
+ * the number and hides the reason. The API sends `{ error: "..." }` and for ingest that
+ * string is the whole diagnosis -- "SMS is not a parsable bank or UPI transaction"
+ * tells you the SERVER could not parse what the phone could, which is a version skew
+ * between the two parsers and nothing the user can fix by retrying.
+ */
+function serverMessage(e: unknown, fallback: string): string {
+  const ax = e as { response?: { status?: number; data?: { error?: string } }; message?: string };
+  const fromServer = ax?.response?.data?.error;
+  if (fromServer) {
+    return ax.response?.status === 422
+      ? `${fromServer}\n\nThe phone read this message but the server could not. The server is probably running an older build of the parser.`
+      : fromServer;
+  }
+  return ax?.message || fallback;
+}
+
 export function SMSProvider({ children }: { children: React.ReactNode }) {
   const [autoSmsEnabled, setAutoState] = useState(true);
   const [smsPermissionGranted, setSmsPermissionGranted] = useState(false);
@@ -368,8 +388,7 @@ export function SMSProvider({ children }: { children: React.ReactNode }) {
         const nxt = rest[0] ? mergeParsedFromPersisted(rest[0]) : null;
         setSheetItem(nxt);
       } catch (e: unknown) {
-        const msg = e && typeof e === 'object' && 'message' in e ? String((e as Error).message) : 'Request failed';
-        Alert.alert('Could not save expense', msg);
+        Alert.alert('Could not save expense', serverMessage(e, 'Request failed'));
       }
     },
     [sheetItem, markProcessed, updateLogStatus, persistPending]
@@ -410,8 +429,7 @@ export function SMSProvider({ children }: { children: React.ReactNode }) {
         const nxt = rest[0] ? mergeParsedFromPersisted(rest[0]) : null;
         setSheetItem(nxt);
       } catch (e: unknown) {
-        const msg = e && typeof e === 'object' && 'message' in e ? String((e as Error).message) : 'Request failed';
-        Alert.alert('Could not update allowance', msg);
+        Alert.alert('Could not update allowance', serverMessage(e, 'Request failed'));
       }
     },
     [sheetItem, markProcessed, updateLogStatus, persistPending]

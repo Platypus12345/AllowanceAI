@@ -58,6 +58,12 @@ app.get('/api/health', async (req, res) => {
     status: 'ok',
     dbReady,
     db: 'postgres',
+    // Which build is actually serving. Without this there is no way to tell a
+    // deployed fix from an undeployed one from outside: the phone parsed a Canara
+    // "Dr." debit that this server then rejected as unparsable, and the only
+    // difference between them was a commit nobody could see. Render injects
+    // RENDER_GIT_COMMIT automatically.
+    commit: (process.env.RENDER_GIT_COMMIT || 'unknown').slice(0, 7),
     ...(dbError && process.env.NODE_ENV !== 'production' ? { dbError } : {}),
     legacyMongoReady: mongoose.connection.readyState === 1,
     timestamp: new Date(),
