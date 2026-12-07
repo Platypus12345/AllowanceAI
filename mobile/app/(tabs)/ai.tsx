@@ -61,19 +61,29 @@ export default function AIScreen() {
   ]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
-  // null while the status check is in flight — distinct from false, so the screen does
-  // not flash "unavailable" before it knows.
-  const [configured, setConfigured] = useState<boolean | null>(null);
+  // null while the status check is in flight — distinct from a result, so the screen
+  // does not flash "unavailable" before it knows.
+  const [status, setStatus] = useState<v2.AssistantStatus | null>(null);
+
+  const checkStatus = useCallback(async () => {
+    setStatus(null);
+    setStatus(await v2.assistantStatus());
+  }, []);
 
   useEffect(() => {
     let alive = true;
-    void v2.assistantConfigured().then((ok) => {
-      if (alive) setConfigured(ok);
+    void v2.assistantStatus().then((s) => {
+      if (alive) setStatus(s);
     });
     return () => {
       alive = false;
     };
   }, []);
+
+  // Only a definite "the server has no assistant" disables the box. An unreachable
+  // server must NOT, because the free tier sleeps and the question the user sends is
+  // what surfaces the actual error -- see assistantStatus().
+  const blocked = status?.state === 'unconfigured';
 
   const send = useCallback(
     async (text: string) => {
@@ -133,23 +143,29 @@ export default function AIScreen() {
               <View
                 style={[
                   styles.onlineStatus,
-                  configured !== true && { backgroundColor: Colors.outline },
+                  status?.state !== 'configured' && { backgroundColor: Colors.outline },
                 ]}
               />
             </View>
             <View>
               <Text style={styles.headerTitle}>AI Assistant</Text>
+              {/* The subtitle is the retry affordance when the server could not be
+                  reached, because that is the state the text itself offers to fix. */}
               <Text
+                onPress={status?.state === 'unreachable' ? () => void checkStatus() : undefined}
+                suppressHighlighting={status?.state !== 'unreachable'}
                 style={[
                   styles.headerSubtitle,
-                  configured === false && { color: Colors.error },
+                  status != null && status.state !== 'configured' && { color: Colors.error },
                 ]}
               >
-                {configured === null
+                {status === null
                   ? 'Checking…'
-                  : configured
+                  : status.state === 'configured'
                     ? 'Online'
-                    : 'Unavailable'}
+                    : status.state === 'unconfigured'
+                      ? 'Not configured on the server'
+                      : status.reason}
               </Text>
             </View>
           </View>
@@ -257,17 +273,17 @@ export default function AIScreen() {
                   placeholder="Ask about your finances..."
                   placeholderTextColor={Colors.onSurfaceVariant}
                   style={styles.textInput}
-                  editable={!sending && configured !== false}
+                  editable={!sending && !blocked}
                   onSubmitEditing={() => send(input)}
                 />
                 <TouchableOpacity
-                  disabled={sending || !input.trim() || configured === false}
+                  disabled={sending || !input.trim() || blocked}
                   onPress={() => send(input)}
                   style={[
                     styles.sendButton,
                     {
                       opacity:
-                        sending || !input.trim() || configured === false ? 0.5 : 1,
+                        sending || !input.trim() || blocked ? 0.5 : 1,
                     },
                   ]}
                 >

@@ -476,18 +476,41 @@ export type AssistantAnswer = {
 };
 
 /**
- * Whether the server has an assistant at all.
+ * Whether the server has an assistant, and if not, WHICH not.
  *
- * A failed check is treated as "not configured" for the same reason the web panel does:
- * both leave the user with no working assistant, and offering a box that cannot answer
- * is worse than saying so.
+ * This used to return a plain boolean with `catch { return false }`, which collapsed two
+ * completely different situations into one: "the server told me there is no assistant"
+ * and "I could not reach the server to ask". They need opposite handling. The first is
+ * permanent until someone sets an env var, and disabling the input is right. The second
+ * is usually a free-tier instance asleep -- the API takes 20s+ on its first request
+ * after idling, against a 30s client timeout -- and disabling the input there is the
+ * worst possible response: the screen latches to "Unavailable" and the user can never
+ * send the question that would have shown them the real error.
+ *
+ * So: 'unreachable' is its own state, it carries the reason, and the caller lets the
+ * user try anyway.
  */
-export async function assistantConfigured(): Promise<boolean> {
+export type AssistantStatus =
+  | { state: 'configured' }
+  | { state: 'unconfigured' }
+  | { state: 'unreachable'; reason: string };
+
+export async function assistantStatus(): Promise<AssistantStatus> {
   try {
     const { data } = await api.get<{ configured: boolean }>('/api/assistant/status');
-    return Boolean(data?.configured);
-  } catch {
-    return false;
+    return data?.configured ? { state: 'configured' } : { state: 'unconfigured' };
+  } catch (e: unknown) {
+    const ax = e as { code?: string; response?: { status?: number } };
+    const status = ax.response?.status;
+    if (status === 401) return { state: 'unreachable', reason: 'Your session expired — sign in again.' };
+    if (ax.code === 'ECONNABORTED' || ax.code === 'ETIMEDOUT') {
+      return {
+        state: 'unreachable',
+        reason: 'The server was still waking up. Tap to retry.',
+      };
+    }
+    if (status) return { state: 'unreachable', reason: `The server returned ${status}. Tap to retry.` };
+    return { state: 'unreachable', reason: 'Could not reach the server. Tap to retry.' };
   }
 }
 
