@@ -236,6 +236,28 @@ _(empty)_
 
 ## Done
 
+### Honest pace: plan rate + overage DELIVERED 2026-12-07. 12 Phase 3 tests green.
+
+- **The moving goalpost.** `safeToSpendPerDay` is `remaining / daysLeft`, recomputed
+  every day, so overspending silently *lowers* it and the smaller figure is then shown
+  as though it had always been the plan. The user never saw what a heavy day cost —
+  the target just moved and still read as achievable. Reported from a real card:
+  ₹10,000 allowance, ₹5,000 spent in a day, and the app calmly said ₹192/day.
+- **`planRatePerDay`** (`budget / daysInMonth`) is now returned beside it and never
+  moves. The gap between the two *is* the feedback, and it is arithmetic the user
+  already has rather than a new invented number. Symmetrical: an underspent week
+  pushes the adjusted rate above the plan rate, which is earned slack.
+- **`overToday`** — `safeToSpendToday` is clamped at 0, which rendered "spent exactly
+  today's share" and "spent ₹4,808 past it" identically. The clamp is right as an
+  instruction (you cannot spend a negative amount) but it discarded the magnitude, so
+  the overage is carried separately and both cards now lead with it when non-zero.
+- Rejected alternatives, recorded so they are not re-litigated: **weekly envelopes**
+  need a rollover answer that is wrong either way (no rollover burns money, rollover
+  is a monthly pool with extra steps), and **smoothed recovery** implies more money
+  than exists, which contradicts the product's stated refusal to invent numbers.
+- `Type.caption` added to the mobile scale — it jumped 15 → 11, and `labelCaps`
+  carries uppercase letter-spacing that reads wrong on a sentence.
+
 ### Calendar heatmap + allowance editing DELIVERED 2026-12-06. 84 server tests green.
 
 - **`GET /api/dashboard/calendar`** (`server/services/calendarService.js`) — per-day

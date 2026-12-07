@@ -21,6 +21,10 @@ export type SpendingHealth = {
   budget: number | null;
   safeToSpendToday: number;
   safeToSpendPerDay: number;
+  /** budget / days in the month — the planned rate, which never moves. */
+  planRatePerDay?: number | null;
+  /** how far today has gone past its share, positive. 0 when within it. */
+  overToday?: number | null;
   safetyScore: number;
   status: string;
   statusLabel: string;
@@ -210,6 +214,8 @@ export type V1ShapedStats = {
     badgeLabel: string;
     projectedLeftover: number;
     leftoverMessage: string;
+    /** "Planned ₹323/day · now ₹192/day" — absent if the API predates the plan rate. */
+    paceMessage?: string;
     ringColor: string;
     dailyLimit: number;
   };
@@ -245,14 +251,30 @@ export function toV1Shape(s: DashboardSummary): V1ShapedStats {
       ? {
           safetyScore: h.safetyScore,
           status,
+          // `safeToSpendToday` is clamped at 0 server-side, so a day that went 4,808 over
+          // and a day that landed exactly on target both read as "₹0 safe to spend today".
+          // When there is an overage, say the overage — it is the number that differs.
           message: h.exhausted
             ? h.message || 'Your budget for this month is gone.'
-            : `₹${Math.round(h.safeToSpendToday)} safe to spend today.`,
+            : (h.overToday ?? 0) > 0
+              ? `₹${Math.round(h.overToday ?? 0)} over today's share.`
+              : `₹${Math.round(h.safeToSpendToday)} safe to spend today.`,
           badgeLabel: h.statusLabel,
           projectedLeftover: h.remaining,
           leftoverMessage: `₹${Math.round(h.remaining)} remaining this month, ${h.daysLeft} day${
             h.daysLeft === 1 ? '' : 's'
           } left including today.`,
+          // The plan rate beside the adjusted rate. `safeToSpendPerDay` is recomputed from
+          // what is left, so a heavy day quietly LOWERS it and the smaller figure is then
+          // shown as though it were always the plan. Holding the fixed plan rate next to it
+          // makes the cost of that day visible instead of absorbing it. Omitted against an
+          // older API with no `planRatePerDay`, rather than comparing against nothing.
+          paceMessage:
+            h.planRatePerDay && h.planRatePerDay > 0
+              ? `Planned ₹${Math.round(h.planRatePerDay)}/day · now ₹${Math.round(
+                  h.safeToSpendPerDay,
+                )}/day`
+              : undefined,
           ringColor: RING[status],
           dailyLimit: h.safeToSpendPerDay,
         }

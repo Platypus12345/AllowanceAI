@@ -154,6 +154,12 @@ export default function DashboardScreen() {
               </View>
               <Text style={styles.healthMessage}>{survival.message}</Text>
               <Text style={styles.healthSub}>{survival.leftoverMessage}</Text>
+              {/* The planned rate beside the current one. Without it, overspending just
+                  silently lowers the daily figure and the smaller number reads as though
+                  it had always been the plan. */}
+              {survival.paceMessage ? (
+                <Text style={styles.healthPace}>{survival.paceMessage}</Text>
+              ) : null}
               <View style={styles.meterTrack}>
                 <View
                   style={[
@@ -339,6 +345,12 @@ const styles = StyleSheet.create({
     color: Colors.onSurfaceVariant,
     ...Type.body,
     marginTop: 6,
+  },
+  healthPace: {
+    fontFamily: Fonts.plus,
+    color: Colors.onSurfaceVariant,
+    ...Type.caption,
+    marginTop: 4,
   },
   cta: {
     flexDirection: 'row',

@@ -106,6 +106,10 @@ export const Type = {
   dataLg: { fontSize: 26, lineHeight: 30 },
   dataMd: { fontSize: 18, lineHeight: 22 },
   body: { fontSize: 15, lineHeight: 22 },
+  // Secondary sentence-case text under a body line. The scale previously jumped straight
+  // from body (15) to labelCaps (11), and labelCaps carries letter-spacing meant for
+  // uppercase, so it reads wrong on a sentence. Matches the web's `text-xs`.
+  caption: { fontSize: 13, lineHeight: 18 },
   labelCaps: { fontSize: 11, lineHeight: 15, letterSpacing: 1 },
 };
 
